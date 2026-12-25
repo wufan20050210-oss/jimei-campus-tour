@@ -1,6 +1,6 @@
 # 在集美，走过四季
 
-[双校区漫游](https://wufan20050210-oss.github.io/jimei-campus-tour/) · [宣传片 MP4](https://wufan20050210-oss.github.io/jimei-campus-tour/trailer.mp4) · [分章节观看](https://wufan20050210-oss.github.io/jimei-campus-tour/film.html) · [四季 360° 全景](https://wufan20050210-oss.github.io/jimei-campus-tour/seasons.html)
+[双校区漫游](https://wufan20050210-oss.github.io/jimei-campus-tour/) · [宣传片 MP4](https://wufan20050210-oss.github.io/jimei-campus-tour/trailer.mp4?v=wide86) · [分章节观看](https://wufan20050210-oss.github.io/jimei-campus-tour/film.html) · [四季 360° 全景](https://wufan20050210-oss.github.io/jimei-campus-tour/seasons.html)
 
 个人创作，非学校官方网站。建筑与道路依据公开资料及实拍进行近似复原，部分室内布局、景观、夜景照明为创作性推演。秋色及积雪属于艺术化场景。请以现场标示为准。
 
@@ -28,7 +28,7 @@ React Three Fiber 漫游入口为 src/scene.jsx，独立全景入口为 src/pano
 
 景祺楼采用[学院介绍中的 20 层、107 米](https://chengyi.jmu.edu.cn/info/1058/1261.htm)，按实拍调整楼冠、山花、格栅和屋脊。两校区的夜景共用昼夜开关及约两秒的渐亮过渡。碑廊东侧增补围墙，调整诚毅商业区和影剧院，校正游泳馆碰撞位置。第三人称相机在角色身后检测画面中心和四角的遮挡。
 
-98.72 秒的 MP4 以景祺楼亮灯、雨后南门两个实机镜头开场。保留原有四季粒子镜头，在 00:44 之后插入八段昼夜航拍。人物段落使用六段原录音。原片中保留的早期场景可能与当前模型有差异。
+宣传片长 1 分 26 秒，采用 1080p、60 帧画面。00:36 起用同一段运镜展示四季、天气与昼夜，00:46 转入诚毅学院。人物演示使用六位角色的原声，牛来的台词从 01:06 左右开始。
 
 走进景祺楼或尚大楼后，点小地图下方的「楼层直达」即可在各层之间切换。景祺楼按学院介绍设 20 层，尚大楼开放至[文学院报道提到的 23 层观景平台](https://chin.jmu.edu.cn/info/1671/45773.htm)。楼梯、房间、平台和家具按漫游需要推演，楼层直达是游戏功能。
 
