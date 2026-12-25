@@ -9,7 +9,7 @@ import {tuner} from './tuner.mjs'
 import {meadow} from './turf.mjs'
 import {play} from './play.mjs'
 import {snapshots} from './snap.mjs'
-import {tile,nearest as inOrder,REACH} from './tiles.mjs'
+import {tile,nearest as inOrder,REACH,batchDistant} from './tiles.mjs'
 import {guide} from './guide.mjs'
 import {spray} from './water.mjs'
 import {waters} from './lake.mjs'
@@ -172,7 +172,8 @@ function visible(){
   const i=c.userData.ix
   const bird=!!S.cine||S.view===2||C.bird>.02||S.fly?.z>24,up=C.bird>.3&&kite.pose.last,[ex,ey,ez]=up?up.eye:[S.x,S.y,0]
   const reach=mobile?310:S.fine?.low?360:535; c.visible=bird||(data.bounds[i]<S.y+reach&&data.bounds[i+1]>S.y-reach)
-  if(c.visible)c.userData.trees.userData.lod(ex,ey,up?ez>150||2:false)
+  if(c.visible)c.userData.trees.userData.lod(ex,ey,up?ez>150||2:false,false,
+   bird||S.open||S.room||fine?.mode==="fine"?null:{yaw:C.yaw,half:Math.atan(camera.aspect*Math.tan(camera.fov*Math.PI/360)),low:mobile||S.fine?.low})
  }
 }
 let streaming=false
@@ -196,7 +197,14 @@ async function stream(){
 }
 function settle(z=0){ // jump cuts only happen behind the loading screen
  S.fall=null;Object.assign(C,{ox:0,oy:0,low:0,side:0,third:S.view===1?0:1,bird:0,zoom:S.zoom,alt:S.alt,yaw:S.yaw,pitch:S.pitch,ride:S.bike?1:0,coach:0,wheel:0,kick:0,free:9,vel:{}})
- if(S.fly)grounded();S.fl=S.gh=C.gh=groundAt(S.x,S.y,z);S.swim=S.air=null;S.align=0;S.vx=S.vy=S.v=S.steer=S.lean=0;S.head=S.yaw;S.lookT=-9;avatar.rotation.y=pi-S.yaw
+ if(S.fly)grounded()
+ // Teleporting onto a raised shopfront must place the feet on its floor.
+ // This only applies to low, solid platforms, not bridge undersides or normal steps.
+ if(!S.room&&z===0&&yard.levels.side(S.x,S.y,z)){
+  const deck=yard.levels.at(S.x,S.y,.7)
+  if(deck>0&&!yard(S.x,S.y,.29,false,deck))z=deck
+ }
+ S.fl=S.gh=C.gh=groundAt(S.x,S.y,z);S.swim=S.air=null;S.align=0;S.vx=S.vy=S.v=S.steer=S.lean=0;S.head=S.yaw;S.lookT=-9;avatar.rotation.y=pi-S.yaw
 }
 function aim(i){
  if(S.room)leave(null,true)
@@ -1051,6 +1059,7 @@ function tick(t,dt){
  leader.update(dt,{x,y,z:S.fl||0,room:S.room||S.view===1&&S.armed,home:S.home||S.loading})
  visible();counter++;fpst+=dt
  if(t-timer>.24){timer=t;HUD();mini();stream();inOrder(fabric(),camera.position.x,camera.position.z,camera.position.y,Math.tan(camera.fov*.00873)*(fine?.mode==="fine"?(mobile?2.4:1.37):mobile?3:S.fine?.low?2.14:1.90),S.view===2||C.bird>.02||S.fly?.z>24||S.open||S.cine?Infinity:mobile?285:S.fine?.low?340:fine?.mode==="fine"?820:495)}
+ batchDistant(fabric(),camera,!S.open&&!S.cine&&S.view!==2&&C.bird<.002&&!S.fly&&fine?.mode!=="fine")
 }
 /** Sweep the optical centre and four near-plane corners against the actual triangles.
     This also catches the edge of Yueming's thin awning when only one corner enters it. */

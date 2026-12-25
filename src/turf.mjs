@@ -15,7 +15,7 @@ function tuft(){
 }
 export function meadow({ground,free,tint,mobile}){
  const step=mobile?.34:.23,R=mobile?6:10.5,N=2*Math.ceil(R/step)+1,H=N>>1,g=tuft(),at=new T.InstancedBufferAttribute(new Float32Array(N*N*4),4),own=new Int32Array(N*N*2).fill(1<<30),q=[]
- at.setUsage(T.DynamicDrawUsage);g.setAttribute('at',at);g.instanceCount=N*N
+ at.setUsage(T.DynamicDrawUsage);g.setAttribute('at',at);g.instanceCount=0;const grid=new Float32Array(N*N*4)
  const u={who:{value:new T.Vector4()},rad:{value:R},base:{value:tint}},m=new T.MeshLambertMaterial({side:T.DoubleSide,color:0xffffff})
  m.onBeforeCompile=s=>{Object.assign(s.uniforms,u,{uTime:air.uTime,uGrass:air.uGrass,uSnow:air.uSnow,uWet:air.uWet,uLamps:air.uLamps,uMap:air.uMap,uBox:air.uBox})
   s.vertexShader=`attribute vec2 e;attribute vec4 at;uniform vec4 who;uniform float rad;uniform float uTime;uniform float uSnow;uniform vec3 base;uniform vec3 uGrass;varying vec3 vC;varying vec3 vPw;varying float vUp;\n`+s.vertexShader
@@ -29,7 +29,7 @@ export function meadow({ground,free,tint,mobile}){
    .replace('#include <opaque_fragment>','if(uLamps>.01){vec2 lu=(vPw.xz-uBox.xy)*uBox.zw;outgoingLight+=diffuseColor.rgb*vec3(1.,.74,.42)*(1.-exp(-1.5*texture2D(uMap,lu).r))*uLamps*1.7;}\n#include <opaque_fragment>')}
  const mesh=new T.Mesh(g,m);mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.castShadow=false;mesh.visible=false
  let ci=1e9,cj=1e9
- const put=(i,j)=>{const s=((i%N+N)%N)*N+(j%N+N)%N,x=(i+.15+.7*h(i,j,1))*step,y=(j+.15+.7*h(i,j,2))*step,a=at.array,o=s*4;own[s*2]=i;own[s*2+1]=j
+ const put=(i,j)=>{const s=((i%N+N)%N)*N+(j%N+N)%N,x=(i+.15+.7*h(i,j,1))*step,y=(j+.15+.7*h(i,j,2))*step,a=grid,o=s*4;own[s*2]=i;own[s*2+1]=j
   const thin=.5+.5*sin(x*.21+1.7*sin(y*.13))*cos(y*.17),z=h(i,j,3)<.62+.38*thin?ground(x,y):null
   if(z===null||z===undefined||!free(x,y)){a[o+3]=0;return}a[o]=x;a[o+1]=z-.004;a[o+2]=-y;a[o+3]=(h(i,j,6)<.03+.05*(1-thin)?2:1)+h(i,j,4)*.99}
  return {mesh,
@@ -41,5 +41,15 @@ export function meadow({ground,free,tint,mobile}){
    if(i!==ci||j!==cj){ci=i;cj=j;q.length=0;for(let r=0;r<=H;r++)for(let a=-r;a<=r;a++)for(let b=-r;b<=r;b+=Math.abs(a)===r?1:2*r||1){const s=(((i+a)%N+N)%N)*N+((j+b)%N+N)%N;if(own[s*2]!==i+a||own[s*2+1]!==j+b)q.push(i+a,j+b)}}
    if(!q.length)return
    // the nearest first, a few hundred a frame
-   const n=Math.min(q.length,mobile?500:1400);for(let k=0;k<n;k+=2)put(q[k],q[k+1]);q.splice(0,n);at.needsUpdate=true}}
+   const n=Math.min(q.length,mobile?500:1400);for(let k=0;k<n;k+=2)put(q[k],q[k+1]);q.splice(0,n)
+   // Keep cell ownership stable as the viewing window moves. Send actual blades only.
+   const a=at.array,limit=R*R*1.02;let w=0
+   for(let k=0;k<grid.length;k+=4){
+    if(grid[k+3]<.5)continue
+    const dx=grid[k]-x,dy=grid[k+2]+y
+    if(dx*dx+dy*dy>limit)continue
+    a[w++]=grid[k];a[w++]=grid[k+1];a[w++]=grid[k+2];a[w++]=grid[k+3]
+   }
+   g.instanceCount=w/4
+   if(w){at.clearUpdateRanges();at.addUpdateRange(0,w);at.needsUpdate=true}}}
 }

@@ -72,22 +72,29 @@ export function grove(trees,mobile){
  // a lumpy outline for the distant crowns
  for(const G of [k.far,k.tiny])if(!G.userData.done){const p=G.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),f=lump(x,y,z);p.setXYZ(i,x*f,y*f,z*f)}G.computeVertexNormals();if(G===k.tiny){const n=G.attributes.normal;for(let i=0;i<n.count;i++){const v=new T.Vector3().fromBufferAttribute(p,i).normalize().lerp(new T.Vector3().fromBufferAttribute(n,i),.35).normalize();n.setXYZ(i,v.x,v.y,v.z)}}G.userData.done=true}
  let key=''
- g.userData.lod=(x,y,bird,again)=>{
-  const c=[floor(x/14),floor(y/14),bird].join();if(c===key&&!again)return;key=c
+ g.userData.lod=(x,y,bird,again,view=null)=>{
+  // Keep all local shadow casters and a margin for turning and the water reflection.
+  const limited=!bird&&view,heading=limited?Math.round(view.yaw*6):0
+  const fx=sin(heading/6),fy=cos(heading/6),wide=limited?Math.ceil(view.half*8)/8:0,edge=cos(wide+.27)
+  const trim=!!view?.low,range=trim?350:mobile?325:520
+  far.castShadow=stick.castShadow=!limited||mobile
+
+  const c=[floor(x/14),floor(y/14),bird,heading,wide,trim].join();if(c===key&&!again)return;key=c
   const n=stems.map(()=>0);let a=0,b=0,f=0,s=0,w=0
   let lay=null // a tree brought down by a rocket carries its own matrix, see felled.mjs
   const set=(m,i,px,h,pz,sx,sy,sz,r)=>{tmp.position.set(px,h,pz);tmp.rotation.set(0,r,0);tmp.scale.set(sx,sy,sz);tmp.updateMatrix();if(lay)tmp.matrix.premultiply(lay);m.setMatrixAt(i,tmp.matrix)}
   for(const tree of trees){
    if(tree.out)continue
    const [tu,tv,q,r,t]=tree,d=hypot(x-tu,y-tv);if(bird===false&&d>(mobile&&tree[5]?300:585))continue
+   if(limited&&d>72&&(d>range||fx*(tu-x)+fy*(tv-y)<edge*d-25))continue
    lay=tree.lay||null;const u=lay?0:tu,v=lay?0:tv
-   const cr=CROWN[t],near=bird!==true&&d<NEAR,mid=bird!==true&&d<MID,co=cos(r),si=sin(r)
+   const cr=CROWN[t],near=bird!==true&&d<NEAR*(trim?.74:1),mid=bird!==true&&d<MID*(trim?.72:1),co=cos(r),si=sin(r)
    if(near&&n[t]<stems[t].instanceMatrix.count)set(stems[t],n[t]++,u,0,-v,q,q,q,r);else if(d<(mobile?150:260))set(stick,s++,u,0,-v,q,q,q,r)
    const m=t>2&&t!==5?bloom:green,room=m===green?a+cr.length<green.instanceMatrix.count:b+cr.length<bloom.instanceMatrix.count
    if((near||mid)&&room){
     // half the puffs, a little larger, in the middle distance
     for(let i=0;i<cr.length;i+=near&&(!tree[5]||d<38)?1:2){const [cx,h,cz,R,e]=cr[i],w=R*(near&&(!tree[5]||d<38)?1.12:1.42),j=m===green?a++:b++;set(m,j,u+(cx*co+cz*si)*q,h*q,-v+(cz*co-cx*si)*q,w*q,w*e*q,w*q,r+i*2.1);m.setColorAt(j,shade(col,t,i,tu+tv))}
-   }else{const o=t===5?[5.4,3.0,6.1]:t===6?[3.2,2.5,5.2]:t>2?[3.6,2.6,6.4]:[3.9,3.2,6.6];const low=d>(mobile?110:190),m=low?tiny:far,j=low?w++:f++;set(m,j,u,o[2]*q,-v,o[0]*q,o[1]*q,o[0]*q,r);m.setColorAt(j,shade(col,t,-1,tu+tv))}
+   }else{const o=t===5?[5.4,3.0,6.1]:t===6?[3.2,2.5,5.2]:t>2?[3.6,2.6,6.4]:[3.9,3.2,6.6];const low=d>(mobile?110:trim?128:190),m=low?tiny:far,j=low?w++:f++;set(m,j,u,o[2]*q,-v,o[0]*q,o[1]*q,o[0]*q,r);m.setColorAt(j,shade(col,t,-1,tu+tv))}
   }
   green.count=a;bloom.count=b;far.count=f;tiny.count=w;stick.count=s;stems.forEach((m,i)=>m.count=n[i])
   for(const m of [green,bloom,far,tiny,stick,...stems]){m.visible=!!m.count;m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}

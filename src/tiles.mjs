@@ -15,4 +15,53 @@ mass.userData.tiles=list;mass.layers.set(9);return mass
 }
 /** nearest squares first */
 export const REACH=[520,300,125]
-export function nearest(masses,x,z,y=0,k=1,horizon=Infinity){for(const s of masses)for(const m of s.userData.tiles||[]){const b=m.geometry.boundingBox,dx=max(b.min.x-x,0,x-b.max.x),dz=max(b.min.z-z,0,z-b.max.z);const d=hypot(dx,dz),e=hypot(d,max(0,y-b.max.y))*k,to=m.userData.to;m.visible=d<horizon||b.max.y>42||b.max.y<.5&&d<horizon*1.35;m.castShadow=d<Math.max(98,y*1.95)||!Number.isFinite(horizon);if(!m.visible)continue;m.renderOrder=-900+min(800,floor(d*.8));if(to)m.geometry.setDrawRange(0,to[e>REACH[0]?0:e>REACH[1]?1:e>REACH[2]?2:3])}}
+export function nearest(masses,x,z,y=0,k=1,horizon=Infinity){for(const s of masses)for(const m of s.userData.tiles||[]){const b=m.geometry.boundingBox,dx=max(b.min.x-x,0,x-b.max.x),dz=max(b.min.z-z,0,z-b.max.z);const d=hypot(dx,dz),e=hypot(d,max(0,y-b.max.y))*k,to=m.userData.to;m.visible=m.userData.rangeOn=d<horizon||b.max.y>42||b.max.y<.5&&d<horizon*1.35;m.castShadow=d<Math.max(98,y*1.95)||!Number.isFinite(horizon);if(!m.visible)continue;m.renderOrder=-900+min(800,floor(d*.8));if(to)m.geometry.setDrawRange(0,to[e>REACH[0]?0:e>REACH[1]?1:e>REACH[2]?2:3])}}
+
+// Near tiles keep their own shadows, roof tests and collision geometry. Far tiles
+// share vertex attributes and a compact index buffer per region. Only a changed
+// list of visible tiles needs a new upload.
+const frustum=new T.Frustum(),matrix=new T.Matrix4(),expanded=new T.Box3()
+export function batchDistant(masses,camera,enabled){
+ if(enabled){
+  camera.updateMatrixWorld()
+  frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+ }
+ for(const mass of masses){
+  const list=mass.userData.tiles
+  if(!list)continue
+  let batch=mass.userData.batch
+  if(!batch&&!enabled)continue
+  if(!batch){
+   const geo=new T.BufferGeometry()
+   for(const [k,a] of Object.entries(mass.geometry.attributes))geo.setAttribute(k,a)
+   const mesh=new T.Mesh(geo,mass.material)
+   mesh.name='distant';mesh.frustumCulled=false;mesh.raycast=()=>{}
+   mesh.receiveShadow=mass.receiveShadow;mesh.renderOrder=-60;mesh.matrixAutoUpdate=false
+   batch=mass.userData.batch={mesh,geo,dirty:true};mass.add(mesh)
+  }
+  const {mesh,geo}=batch
+  let changed=batch.dirty,total=0
+  for(const tile of list){
+   const g=tile.geometry
+   if(tile.userData.rangeOn==null)tile.userData.rangeOn=tile.visible
+   const far=enabled&&tile.userData.rangeOn&&!tile.castShadow
+   tile.visible=tile.userData.rangeOn&&!far
+   const amount=far&&frustum.intersectsBox(expanded.copy(g.boundingBox).expandByScalar(4))?min(g.drawRange.count,g.index.count):0
+   if(amount!==tile.userData.part){tile.userData.part=amount;changed=true}
+   total+=amount
+  }
+  mesh.visible=total>0;batch.dirty=false
+  if(!changed||!total)continue
+  if(!geo.index){
+   const reserve=mass.geometry.index.count
+   geo.setIndex(new T.BufferAttribute(new Uint32Array(reserve),1).setUsage(T.DynamicDrawUsage))
+  }
+  let start=0
+  for(const tile of list){
+   const n=tile.userData.part
+   if(!n)continue
+   geo.index.array.set(tile.geometry.index.array.subarray(0,n),start);start+=n
+  }
+  geo.index.clearUpdateRanges();geo.index.addUpdateRange(0,start);geo.index.needsUpdate=true;geo.setDrawRange(0,start)
+ }
+}
