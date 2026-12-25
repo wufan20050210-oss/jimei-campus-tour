@@ -1,0 +1,25 @@
+# 在集美，走过四季
+
+[双校区漫游](https://wufan20050210-oss.github.io/jimei-campus-tour/) · [实机宣传片](https://wufan20050210-oss.github.io/jimei-campus-tour/film.html) · [四季 360° 全景](https://wufan20050210-oss.github.io/jimei-campus-tour/seasons.html)
+
+个人创作，非学校官方网站。建筑与道路依据公开资料及实拍进行近似复原，部分室内布局、景观、夜景照明为创作性推演。秋色及积雪属于艺术化场景。请以现场标示为准。
+
+从首页开始漫游，按 WASD 移动，拖动视角，按 Shift 加速，按 1 至 5 调速，按 V 切换视角，按 B 使用航拍。近距离按 F 骑车。点击问号可查看操作并切换自适应、高清和流畅三种画质。手机可滑动取景，使用屏幕摇杆移动。
+
+全景页有两处固定的空中机位，共 16 个时段。拖动旋转，滚轮或双指缩放。在同一校区切换季节与昼夜时镜头方向不变。宣传片可通过章节定位。
+
+## 本地开发
+
+使用 Node.js 22、npm 和 Python 3。在项目目录运行以下命令，再访问 http://localhost:8000/ 。发布版已附带编译结果，单纯浏览可直接启动静态服务器。播放长视频并跳转章节时，建议使用支持 HTTP Range 的服务器。
+
+    npm ci
+    npm run build
+    python3 -m http.server 8000 --bind 127.0.0.1
+
+React Three Fiber 漫游入口为 src/scene.jsx，独立全景入口为 src/pano.mjs。site.js 存放地理数据、碰撞与加载信息。六个分区 GLB 使用 Meshopt。全景图和视频由单独页面加载。没有包含参考照片原件、用户工作目录或账户配置。
+
+## 来源与使用
+
+地图数据 © [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)，遵循 ODbL。地标资料见各地标卡片及 src/motion.mjs。Three.js、React、React Three Fiber 等依赖遵循各自的许可。
+
+仓库公开提供前端源代码。校名、校徽、第三方角色、配音、音乐及视频素材的权利归各权利人所有。仓库公开不代表向第三方授予素材的再发布许可。

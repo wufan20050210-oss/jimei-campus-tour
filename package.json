@@ -1,0 +1,9 @@
+{
+ "name":"jimei-campus-tour",
+ "version":"1.0.0",
+ "private":true,
+ "description":"集美大学与诚毅学院 · 双校区 3D 漫游，非官方个人作品",
+ "scripts":{"build":"esbuild src/scene.jsx --bundle --minify --format=iife --outfile=app.js && esbuild src/pano.mjs --bundle --minify --outfile=pano.js"},
+ "dependencies":{"three":"0.181.2","react":"19.2.0","react-dom":"19.2.0","@react-three/fiber":"9.4.0"},
+ "devDependencies":{"esbuild":"0.28.2"}
+}
