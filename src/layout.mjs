@@ -20,7 +20,7 @@ const {PI,sin,cos,abs,max,min,ceil,floor,round,hypot}=Math
 let M=null;const mats=()=>M??={solid:cladding(true),glass:pane(true),glow:new T.MeshBasicMaterial({color:0xfffaf0}),ao:new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})}
 class Shape{
  constructor(){this.P=[];this.N=[];this.C=[];this.K=[]}
- tri(a,b,c,col,k){const s=new T.Vector3(b[0]-a[0],b[2]-a[2],a[1]-b[1]),t=new T.Vector3(c[0]-a[0],c[2]-a[2],a[1]-c[1]),n=s.cross(t).normalize(),q=tint(col);for(const p of [a,b,c]){this.P.push(p[0],p[2],-p[1]);this.N.push(n.x,n.y,n.z);this.C.push(q.r,q.g,q.b);this.K.push(k)}}
+ tri(a,b,c,col,k){const s=new T.Vector3(b[0]-a[0],b[2]-a[2],a[1]-b[1]),t=new T.Vector3(c[0]-a[0],c[2]-a[2],a[1]-c[1]),n=s.cross(t).normalize(),q=tint(col);for(const p of [a,b,c]){this.P.push(p[0],p[2],-p[1]);this.N.push(n.x,n.y,n.z);this.C.push(q.r,q.g,q.b);this.K.push(!k&&col==='wood'?16.3:k)}}
  quad(a,b,c,d,col,k=0){this.tri(a,b,c,col,k);this.tri(a,c,d,col,k)}
  /** centre u,v; z is the underside; a turns it counterclockwise */
  box(u,v,z,w,d,h,col='wall',k=0,a=0){const c=cos(a),s=sin(a),p=(x,y,q)=>[u+x*c-y*s,v+x*s+y*c,z+q],x=w/2,y=d/2

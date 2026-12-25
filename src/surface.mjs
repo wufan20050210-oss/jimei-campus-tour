@@ -189,7 +189,17 @@ vec3 clad(vec3 c,float k,vec3 p,vec3 n){
   vec3 v=normalize(p-cameraPosition),m=faceforward(n,v,n),s=normalize(cross(v,vec3(0.,1.,0.))+1e-5),l=normalize(-s*.72+vec3(0.,.62,0.)-v*.42),r=reflect(v,m);
   float d=max(dot(m,l),0.),e=smoothstep(-.45,.95,r.y),g=pow(max(dot(r,l),0.),9.),f=pow(1.-max(dot(m,-v),0.),4.);return c*(.42+1.35*d*d+.62*e+.25*f)+vec3(.30,.31,.29)*g*.55;}
  if(k>15.5){ // boards along the first axis
-  rough=.42;  if(abs(n.y)<.75)return c;float r=p.z/.09,row=floor(r),u=p.x/1.8+h21(vec2(row,3.));float near=1.-smoothstep(.3,1.,max(fwidth(r),fwidth(u)));c*=1.+near*(h21(vec2(floor(u),row))-.5)*.13;return c*(1.-.1*max(joint(r,.03),joint(u,.004)));}
+  // Tangential grain, with a progressively coarser pattern at a distance.
+  float span=max(fwidth(q.x),fwidth(q.y)),fiber=1.-smoothstep(.002,.019,span);
+  float grain=vn(q*vec2(1.4,22.))-.5;
+  if(fiber>.001){
+   float arc=vn(q*vec2(2.,6.))-.5;
+   grain+=fiber*(.29*sin(q.y*425.+arc*12.+grain*6.)+.65*(vn(q*vec2(5.,180.))-.5));
+  }
+  grain*=1.-smoothstep(.025,.09,span);
+  c*=1.+vec3(.14,.20,.24)*grain;
+  rough=.47-.085*grain;
+  if(k>16.2||abs(n.y)<.75)return c;float r=p.z/.09,row=floor(r),u=p.x/1.8+h21(vec2(row,3.));float near=1.-smoothstep(.3,1.,max(fwidth(r),fwidth(u)));c*=1.+near*(h21(vec2(floor(u),row))-.5)*.13;return c*(1.-.1*max(joint(r,.03),joint(u,.004)));}
  if(k>14.5){ // polished tiles of .8 m; 15.3 = ground concrete without joints: faint clouds, a few long scratches
   rough=.3;  if(abs(n.y)<.75)return c;if(k>15.1){rough=.2;float e=1.-smoothstep(.02,.12,fwidth(p.x)+fwidth(p.z));c*=1.+.10*(vn(p.xz*.62)-.5)+.08*(vn(p.xz*2.3+7.)-.5);return c*(1.+e*(vn(p.xz*vec2(9.,31.))-.5)*.05);}vec2 u=p.xz/.8;float near=1.-smoothstep(.25,.9,max(fwidth(u.x),fwidth(u.y)));c*=1.+near*(h21(floor(u))-.5)*.035;return c*(1.-.16*max(joint(u.x,.006),joint(u.y,.006)));}
  if(k>13.5){ // clipped leaves
@@ -265,14 +275,18 @@ vec3 basin(vec3 light,vec3 c,vec3 p,vec3 V,Air a){float D=distance(p,cameraPosit
 vec3 shine(vec3 light,vec3 c,float k,vec3 p,vec3 n,Air a){float up=abs(n.y);vec3 V=normalize(p-cameraPosition);
  if(k>18.5&&k<19.5&&up>.8)return basin(light,c,p,V,a);
  if(k>33.5&&k<34.5)return light+c*${LAMP}*(1.-exp(-1.5*a.map.r))*.55*uLamps;
- if(up>.75&&a.wet>.01){
-  float pud=smoothstep(.52,.70,vn(p.xz*.33)*.62+vn(p.xz*1.3+5.)*.42);vec2 w=vec2(vn(p.xz*2.3+uTime*.55)-.5,vn(p.xz*2.3+vec2(9.,4.)-uTime*.5)-.5)*.03+(vec2(vn(p.xz*13.),vn(p.xz*13.+31.))-.5)*.10*(1.-pud);
+ if(up>.75&&a.wet>.01&&!(k>10.5&&k<11.5||k>13.5&&k<14.5)){
+  // Broad pools break up at the edge of the flags. The film of water on the stone stays still.
+  vec2 slab=p.xz/vec2(1.2,.6);slab.x+=.5*mod(floor(slab.y),2.);
+  float edge=k>4.5&&k<5.5?.085*(h21(floor(slab))-.5):0.;
+  float pud=smoothstep(.475,.665,vn(p.xz*.29)*.52+vn(p.xz*1.4+5.)*.35+vn(p.xz*6.7)*.13+edge);
+  vec2 w=vec2(vn(p.xz*2.3)-.5,vn(p.xz*2.3+vec2(9.,4.))-.5)*.012+(vec2(vn(p.xz*13.),vn(p.xz*13.+31.))-.5)*.10*(1.-pud);
   float near=1.-smoothstep(9.,18.,distance(p,cameraPosition));if(uWet>.5&&near>.01&&a.open>.5)w+=drops(p.xz)*near*(.35+.65*pud);
-  float graze=1.-min(1.,abs(V.y));vec3 R=reflect(V,normalize(vec3(w.x,1.,w.y)));float f=a.wet*(.05+.70*pow(graze,3.6))*(.30+.70*pud);
+  float graze=1.-min(1.,abs(V.y));vec3 R=reflect(V,normalize(vec3(w.x,1.,w.y)));float f=a.wet*(.08+.74*pow(graze,3.05))*(.18+.82*pud);
   vec3 sky=mix(uLow,uHigh,clamp(R.y*1.6,0.,1.));
-  if(f>.04&&uHdr>.5){float D=distance(p,cameraPosition);vec3 m=reflect(V,normalize(vec3(w.x*.8/(1.+D*.02),1.,w.y*.8/(1.+D*.02))));m.y=max(m.y,.003);vec4 e=echo(p,normalize(m));sky=mix(sky,e.rgb,e.a);}
+  if(f>.04&&uHdr>.5){float D=distance(p,cameraPosition);vec3 m=reflect(V,normalize(vec3(w.x*.8/(1.+D*.02),1.,w.y*.8/(1.+D*.02))));m.y=max(m.y,.003);m=normalize(m);sky=mix(sky,heaven(m),.48*pud);vec4 e=echo(p,m);sky=mix(sky,e.rgb,e.a);}
   light=mix(light,sky,f);
-  if(uLamps>.01){float l=0.;for(int i=0;i<2;i++){float t=(float(i)*2.2+4.6)/max(R.y,.035);l+=seen(p.xz+R.xz*min(t,60.)).g;}light+=${LAMP}*l*uLamps*a.wet*(.30+.5*pud)*(.35+.65*graze);}
+  if(uLamps>.01){float l=0.;for(int i=0;i<2;i++){float t=(float(i)*2.2+4.6)/max(R.y,.035);l+=seen(p.xz+R.xz*min(t,60.)).g;}light+=${LAMP}*l*uLamps*a.wet*(.19+.78*pud)*(.35+.65*graze);}
  }
  if(uLamps>.01){
   float pool=(1.-exp(-1.5*a.map.r))*(1.-smoothstep(3.6,9.,p.y))*(up>.5?1.:.6);light+=c*${LAMP}*pool*uLamps*mix(1.9,.85,a.snow);

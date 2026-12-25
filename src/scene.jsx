@@ -1058,7 +1058,7 @@ function tick(t,dt){
  lake.tick(dt,{y:up?air.eye[1]:S.y,bird:up?air.eye[2]>70:C.bird>.02||S.fly?.z>24,climate:weather.now,fog:sky,fps})
  leader.update(dt,{x,y,z:S.fl||0,room:S.room||S.view===1&&S.armed,home:S.home||S.loading})
  visible();counter++;fpst+=dt
- if(t-timer>.24){timer=t;HUD();mini();stream();inOrder(fabric(),camera.position.x,camera.position.z,camera.position.y,Math.tan(camera.fov*.00873)*(fine?.mode==="fine"?(mobile?2.4:1.37):mobile?3:S.fine?.low?2.14:1.90),S.view===2||C.bird>.02||S.fly?.z>24||S.open||S.cine?Infinity:mobile?285:S.fine?.low?340:fine?.mode==="fine"?820:495)}
+ if(t-timer>.24){timer=t;HUD();mini();stream();inOrder(fabric(),camera.position.x,camera.position.z,camera.position.y,Math.tan(camera.fov*.00873)*(fine?.mode==="fine"?(mobile?2.4:1.37):mobile?3:S.fine?.low?2.28:1.90),S.view===2||C.bird>.02||S.fly?.z>24||S.open||S.cine?Infinity:mobile?285:S.fine?.low?340:fine?.mode==="fine"?820:495)}
  batchDistant(fabric(),camera,!S.open&&!S.cine&&S.view!==2&&C.bird<.002&&!S.fly&&fine?.mode!=="fine")
 }
 /** Sweep the optical centre and four near-plane corners against the actual triangles.
@@ -1176,6 +1176,7 @@ function nearest(x,y){
 }
 function HUD(){
  S.near=nearest(S.x,S.y)
+ $('floorLift').hidden=!S.room?.R.tower
  $('location').textContent=S.room?S.room.R.full+(S.room.n>1?' · '+(houses.storey(S.room,S.fl)+(S.room.R.num||(S.room.R.up?2:1)))+' 楼':''):views[S.near][0]+(dist([S.x,S.y],views[S.near].slice(2,4))>155?'附近':'')
  document.body.classList.toggle('air',S.view===2);cabin(S.view===2)
  document.querySelectorAll('[data-view]').forEach(b=>{const on=+b.dataset.view===S.view;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)})
@@ -1453,10 +1454,39 @@ function reel(p){const F=kite.S.film;if(!F)return;if(F.u===0&&!F.ready){F.ready=
  if(p.done)filmEnd()}
 function shift(g){const m=mode();S.gear[m]=clamp(g,0,4);HUD();const [n,v]=pace();msg(n+' · '+(v*3.6).toFixed(v<2.5?1:0)+' km/h')}
 function roll(){const G=S.ask?.grille;if(!G||S.fall)return;const r=rolls.toggle(G,S.x,S.y);S.lift=r==='under'?0:.7;msg(r==='under'?'先走开一点，铁门才放得下来':r==='up'?'铁门拉开了，可以进楼梯厅':'铁门放下来了');HUD()}
+// Game shortcut between the two towers' floors. Check each landing against the actual collision map.
+function landing(h,k){
+ const z=h.base+h.R.H*k
+ for(const v of (h.R.deck&&k===h.n-1?[1.12,1.6,2.4,3.2]:[3.2,4.3,2.4,5.6,1.5,7.3]))for(const u of [0,1.3,-1.3,2.5,-2.5,3.7,-3.7]){
+  const [x,y]=houses.spot(h.e,u,v)
+  if(Math.abs(h.at(x,y,z)-z)<.08&&!h.block(x,y,.45,false,z))return [x,y,z]
+ }
+ return null
+}
+function floors(){
+ const h=S.room
+ if(!h?.R.tower||S.veil||S.fall||S.down)return
+ const now=houses.storey(h,S.fl),buttons=Array.from({length:h.n},(_,k)=>{
+  const deck=h.R.deck&&k===h.n-1
+  return '<button data-level="'+k+'" class="'+(deck?'deckKey':'')+'" aria-label="'+(k+1)+'楼'+(deck?'观景平台':'')+'" aria-current="'+(k===now)+'">'+(k+1)+(deck?' · 观景台':'')+'</button>'
+ })
+ panel('levels',h.R.full+' · 楼层直达','<p>选择想去的楼层。室内布局为漫游示意。</p><div class="levelKeys">'+buttons.join('')+'</div>')
+ for(const key of $('content').querySelectorAll('[data-level]'))key.onclick=()=>{
+  const k=Number(key.dataset.level),p=landing(h,k)
+  if(!p||S.room!==h){close();msg('这里暂时无法落脚');return}
+  close();if(k===now)return
+  veil(()=>{
+   if(S.room!==h)return
+   S.x=p[0];S.y=p[1];S.yaw=Math.atan2(-h.e.nx,-h.e.ny)+(k===h.n-1&&h.R.deck?Math.PI:0);S.pitch=k===h.n-1&&h.R.deck?-.19:-.05
+   settle(p[2]);houses.show(h,S.fl);HUD();msg(h.R.full+' · '+(k+1)+' 楼'+(h.R.deck&&k===h.n-1?'观景平台':''))
+  })
+ }
+}
 function act(a){
  if(S.loading)return
  if(a==='close')return close()
  if(a==='map')return S.popup==='map'?close():fullMap()
+ if(a==='levels')return floors()
  if(a==='shots')return photos()
  if(a==='wear')return S.popup==='wear'?close():wearMenu()
  if(a==='help')return help()
@@ -1597,5 +1627,5 @@ stick.onpointermove=e=>{
 }
 stick.onlostpointercapture=stick.onpointerup=stick.onpointercancel=()=>{stickId=null;reset()}
 window.jmuMetrics=()=>({fps,calls:S.calls,tris:S.tris,regions:Object.keys(active).length,view:S.view,yaw:S.yaw,head:S.head,mode:mode(),pace:pace(),v:S.v,bike:S.bike,bus:S.bus&&{id:S.bus.id,s:S.bus.s,next:S.bus.next.name,off:S.bus.off},armed:S.armed,scan:S.scan?.kind,ask:S.ask&&Object.keys(S.ask)[0],lean:S.lean,fall:S.fall&&{kind:S.fall.kind,way:S.fall.way,t:S.fall.t,up:S.fall.up,dust:S.fall.dust,walk:S.fall.walk,lift:S.fall.lift,tilt:bike?.rotation.z,end:S.fall.end,x:S.fall.x,y:S.fall.y},swans:birds?.list.map(b=>({x:b.x,y:b.y,v:b.v,mood:b.mood})),cam:{third:C.third,bird:C.bird,free:C.free,fov:camera?.fov,p:camera?.position.toArray()},people:(people?.list||[]).filter(n=>n.outer.visible).map(n=>({id:n.id,kind:n.kind,state:n.state,x:n.x,y:n.y,d:n.d})),x:S.x,y:S.y,auto:S.auto,meters:S.meters,loaded:S.ready,rig:Object.keys(rig).filter(i=>/^Arm|^Leg/.test(i))})
-if(location.hash==='#test')window.jmu={outdoorArm,visible,fabric,sheer,get fine(){return fine},REACH,get solo(){return solo},get lake(){return lake},T,group,cast,get game(){return game},get cam_(){return cam_},wear,crash:(...a)=>crash(...a),getOn,stepOff,get K(){return K},get frog(){return frog},get rig(){return rig},kite,S,C,act,go,lead,forecast,get leader(){return leader},get weather(){return weather},path,block,views,get people(){return people},get birds(){return birds},get camera(){return camera},get scene(){return scene},get gl(){return renderer},settle,look,get gate(){return gate},get rolls(){return rolls},get moves(){return moves},get felled(){return felled},get tubes(){return tubes},get wreck(){return wreck},get houses(){return houses},enter,leave,zone:y=>loadZone(region(y)),emote,get racks(){return racks},get rk(){return rk},get coach(){return coach},data,dark:()=>dark,get town(){return town},get wheel(){return wheel},takeWheel,getOut,bust,hit,blast,wallBy}
+if(location.hash==='#test')window.jmu={landing,outdoorArm,visible,fabric,sheer,get fine(){return fine},REACH,get solo(){return solo},get lake(){return lake},T,group,cast,get game(){return game},get cam_(){return cam_},wear,crash:(...a)=>crash(...a),getOn,stepOff,get K(){return K},get frog(){return frog},get rig(){return rig},kite,S,C,act,go,lead,forecast,get leader(){return leader},get weather(){return weather},path,block,views,get people(){return people},get birds(){return birds},get camera(){return camera},get scene(){return scene},get gl(){return renderer},settle,look,get gate(){return gate},get rolls(){return rolls},get moves(){return moves},get felled(){return felled},get tubes(){return tubes},get wreck(){return wreck},get houses(){return houses},enter,leave,zone:y=>loadZone(region(y)),emote,get racks(){return racks},get rk(){return rk},get coach(){return coach},data,dark:()=>dark,get town(){return town},get wheel(){return wheel},takeWheel,getOut,bust,hit,blast,wallBy}
 createRoot(el).render(<Canvas shadows dpr={SHARP} gl={{antialias:true,alpha:true,powerPreference:'high-performance'}} camera={{fov:52,near:.085,far:4200}} fallback={<p>当前设备无法启动 WebGL 2，请在启用硬件加速的浏览器中打开。</p>}><Engine/></Canvas>)

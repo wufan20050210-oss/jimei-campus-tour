@@ -15,7 +15,7 @@ mass.userData.tiles=list;mass.layers.set(9);return mass
 }
 /** nearest squares first */
 export const REACH=[520,300,125]
-export function nearest(masses,x,z,y=0,k=1,horizon=Infinity){for(const s of masses)for(const m of s.userData.tiles||[]){const b=m.geometry.boundingBox,dx=max(b.min.x-x,0,x-b.max.x),dz=max(b.min.z-z,0,z-b.max.z);const d=hypot(dx,dz),e=hypot(d,max(0,y-b.max.y))*k,to=m.userData.to;m.visible=m.userData.rangeOn=d<horizon||b.max.y>42||b.max.y<.5&&d<horizon*1.35;m.castShadow=d<Math.max(98,y*1.95)||!Number.isFinite(horizon);if(!m.visible)continue;m.renderOrder=-900+min(800,floor(d*.8));if(to)m.geometry.setDrawRange(0,to[e>REACH[0]?0:e>REACH[1]?1:e>REACH[2]?2:3])}}
+export function nearest(masses,x,z,y=0,k=1,horizon=Infinity){for(const s of masses)for(const m of s.userData.tiles||[]){const b=m.geometry.boundingBox,dx=max(b.min.x-x,0,x-b.max.x),dz=max(b.min.z-z,0,z-b.max.z);const d=hypot(dx,dz),e=hypot(d,max(0,y-b.max.y))*k,to=m.userData.to;m.visible=m.userData.rangeOn=d<horizon||b.max.y>42||b.max.y<.5&&d<horizon*1.35;m.castShadow=d<Math.max(horizon<=350?73:98,y*1.95)||b.max.y>44&&d<118||!Number.isFinite(horizon);if(!m.visible)continue;m.renderOrder=-900+min(800,floor(d*.8));if(to)m.geometry.setDrawRange(0,to[e>REACH[0]?0:e>REACH[1]?1:e>REACH[2]?2:3])}}
 
 // Near tiles keep their own shadows, roof tests and collision geometry. Far tiles
 // share vertex attributes and a compact index buffer per region. Only a changed

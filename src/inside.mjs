@@ -28,7 +28,13 @@ export function interiors({scene,data,roof}){
   let D=best?best.v+.4:K.minD+2,l=best?best.l+.3:9,r=best?best.r+.3:9;const least={gym:20,theatre:18,library:18,canteen:16}[e.kind]||13
   if(l+r<least){const k=(least-l-r)/2;l+=k;r+=k}l=max(l,3.4);r=max(r,3.4);if(l+r>K.maxW){const h=K.maxW/2;if(l>h&&r>h)l=r=h;else if(l>h)l=K.maxW-r;else r=K.maxW-l}
   let a=-l,b=r;D=max(D,K.minD);if(fix)({a,b,D}=fix);const [cx,cy]=at(e,(a+b)/2,D/2),top=(TOPS[(e.key||e).x+','+(e.key||e).y]||roof(cx,cy))-e.z,S=SPECIAL[e.name],H=K.tall?min(K.H,max(6.2,top-.8)):K.H,n=K.tall?1:min(K.max,max(1,round((top-.3)/H)))
-  const R={a,b,D,H,n,top,make:S?.make||K.make,kind:e.kind,name:nick(e.name),full:e.name,seed:e.i*131+17,level:e.level,parcel:/驿站/.test(e.name),lab:/工程|感恩|陆大|吕振万/.test(e.name),K};S?.fix(R);if(fix)R.n=min(R.n,5);return R}
+  const R={a,b,D,H,n,top,make:S?.make||K.make,kind:e.kind,name:nick(e.name),full:e.name,seed:e.i*131+17,level:e.level,parcel:/驿站/.test(e.name),lab:/工程|感恩|陆大|吕振万/.test(e.name),K};S?.fix(R);if(fix)R.n=min(R.n,5)
+  // The outside elevations give us the available height. The typical storeys and their layout are an approximation.
+  if(!fix&&e.kind==='office'&&(e.name==='尚大楼'||e.name==='景祺楼')){
+   R.tower=true;R.deck=e.name==='尚大楼';R.n=R.deck?23:20
+   R.H=((R.deck?96.75:75.30)-e.z)/R.n
+  }
+  return R}
  const homes=new Map()
  function home(e){ // several doors, one house
   if(homes.has(e.i))return homes.get(e.i)
@@ -48,7 +54,7 @@ export function interiors({scene,data,roof}){
   const add=(l,k)=>{const m=l.mesh?copyAll(l.mesh):l.mesh=meshes(l)      /* people have bones of their own: a plain copy would stand where the first one stands */,z=k*R.H;m.position.y=z;g.add(m);floors.push([m,k]);h.gone=[...h.gone||[],...l.gone]
    for(const s of l.low)low.push({p:world(s.q),lo:z0+z+s.lo,hi:z0+z+s.hi,f:s.f});for(const [u,v,,,sit,zz=0] of l.folk)folk.push([...at(e,u,v),z0+z+zz,sit]);for(const s of l.decks)decks.push({p:world(s.q),z:z0+z+s.z,open:true})
    for(const s of l.steps)steps.push({p:world(s.q),o:at(e,...s.o),d:s.du?((p,q)=>[(q[0]-p[0])*s.du,(q[1]-p[1])*s.du])(at(e,0,0),at(e,1,0)):dir(s.d),run:s.run,n:s.n,z0:z0+z+s.z0,z1:z0+z+s.z1,open:true})}
-  if(P.levels){for(const [l,k] of P.levels)add(l,k)}else add(P.ground,0);const n=P.levels?P.n:P.upper?R.n:1;if(P.upper)for(let k=1;k<n;k++)add(P.upper,k);if(P.marks&&P.upper)for(let k=1;k<n;k++){const l=new Layout;for(const [t,q] of P.marks)l.say(t(k),...q);add(l,k)}if(P.stairs)for(let k=0;k+1<n;k++)add(P.stairs[k?1:0],k);if(P.cap&&n>1)add(P.cap,n-1)
+  if(P.levels){for(const [l,k] of P.levels)add(l,k)}else add(P.ground,0);const n=P.levels?P.n:P.upper?R.n:1;if(P.upper)for(let k=1;k<n;k++)add(k===n-1&&P.deck?P.deck:P.upper,k);if(P.marks&&P.upper)for(let k=1;k<n-(P.deck?1:0);k++){const l=new Layout;for(const [t,q] of P.marks)l.say(t(k),...q);add(l,k)}if(P.stairs)for(let k=0;k+1<n;k++)add(P.stairs[k?1:0],k);if(P.cap&&n>1)add(P.cap,n-1)
   for(const d of h.doors){const w=d.w/2+.7;decks.push({p:[[-w,-1.6],[w,-1.6],[w,.3],[-w,.3]].map(([u,v])=>at(d.e,u,v)),z:d.e.z,open:true})}
   g.position.set(e.x,z0,-e.y);g.rotation.y=Math.atan2(e.nx,-e.ny);g.visible=false;root.add(g)
   const B=1e5,block=collision({site:[[-B,-B],[B,-B],[B,B],[-B,B]],walls:[],thin:[],lows:low,trees:[],water:[],bridges:[],stairs:steps,decks})

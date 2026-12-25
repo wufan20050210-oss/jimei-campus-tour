@@ -28,7 +28,11 @@ void main(){vec4 s=g(vec2(-1.,-1.))+g(vec2(1.,-1.))+g(vec2(-1.,1.))+g(vec2(1.,1.
  const show=mat(`uniform sampler2D map;uniform float thin;${LOOK}uniform sampler2D glow;uniform float k;uniform float night;uniform float asp;uniform vec3 crisp;uniform sampler2D occ;uniform float ink;uniform float tone;
 void main(){vec3 c=max(look(u),0.);if(crisp.z>.01){vec3 a=look(u+vec2(crisp.x,0.))+look(u-vec2(crisp.x,0.))+look(u+vec2(0.,crisp.y))+look(u-vec2(0.,crisp.y));c=max(c+clamp((c-a*.25)*crisp.z,-.08,.08),0.);}
  if(ink>.01){vec4 o=texture2D(occ,u);float a=1.-(1.-o.r)*ink*exp(-o.g*.011);c*=mix(vec3(a),vec3(1.),.10+.60*smoothstep(.75,1.5,max(c.r,max(c.g,c.b))));}
- if(tone>.01){float l=dot(c,vec3(.2126,.7152,.0722));vec3 d=mix(vec3(l),c,1.+.13*tone);d=max(d,0.);d=.20*pow(d/.20,vec3(1.+.13*tone));c=mix(d,c,smoothstep(.55,1.1,l));}
+ if(tone>.01){float l=dot(c,vec3(.2126,.7152,.0722));vec3 d=mix(vec3(l),c,.955);
+  d.g-=.13*max(0.,d.g-max(d.r,d.b));
+  d=.21*pow(max(d,0.)/.21,vec3(1.09));
+  d+=vec3(.002,.004,.007)*(1.-smoothstep(.01,.18,l));
+  c=mix(c,d,tone*(1.-smoothstep(.38,.92,l)));}
  if(k>.001)c+=texture2D(glow,u).rgb*k;
  vec3 s=c;s=mix(s,.74+.42*(1.-exp(-(s-.74)/.42)),step(.74,s));c=s;float over=max(0.,max(c.r,max(c.g,c.b))-1.);c=mix(c,vec3(1.),min(1.,over*1.6));
  vec2 q=(u-.5)*vec2(asp,1.);c*=1.-night*.30*smoothstep(.35,1.15,length(q));gl_FragColor=vec4(c,1.);

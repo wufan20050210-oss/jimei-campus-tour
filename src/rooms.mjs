@@ -8,10 +8,10 @@ const dice=s=>()=>(s=(s*16807+11)%2147483647)/2147483647
 function panes(from,to,cuts,{w=1.9,lo=.95,hi=2.75,gap=.8}={}){const L=[],c=[from,...cuts.filter(q=>q>from+.4&&q<to-.4).sort((a,b)=>a-b),to];for(let i=0;i+1<c.length;i++){const l=c[i+1]-c[i]-.5,n=floor((l+gap)/(w+gap));for(let j=0;j<n;j++){const m=c[i]+.25+l*(j+.5)/n;L.push({a:m-w/2,b:m+w/2,lo,hi,t:'win'})}}return L}
 const gaps=(L,D)=>[...L.filter(o=>!D.some(d=>o.a<d.b+.15&&o.b>d.a-.15)),...D]
 /** the four outside walls of one storey */
-function shell(l,R,z0,{ground=false,cuts=[],side=[],back=cuts,win={},wins={},h=R.H-.26,no=[],bare={}}={}){
+function shell(l,R,z0,{ground=false,cuts=[],side=[],back=cuts,win={},wins={},h=R.H-.26,no=[],bare={},openFront=false}={}){
  const D=s=>ground?R.doors.filter(d=>d.side===s).map(d=>({a:d.at-d.w/2,b:d.at+d.w/2,hi:min(2.75,h-.2),t:'gap'})):[]
  const v=(s,f,t,c)=>no.includes(s)?D(s):gaps(panes(f,t,c,{...win,...(wins[s]||{})}).filter(o=>!bare[s]?.some(([p,q])=>o.a<q&&o.b>p)),D(s)),o={t:T,z:z0}
- l.wall('u',T/2,R.a,R.b,h,{...o,inn:1,open:v('front',R.a+T,R.b-T,cuts)});l.wall('u',R.D-T/2,R.a,R.b,h,{...o,inn:-1,open:v('back',R.a+T,R.b-T,back)})
+ if(!openFront)l.wall('u',T/2,R.a,R.b,h,{...o,inn:1,open:v('front',R.a+T,R.b-T,cuts)});l.wall('u',R.D-T/2,R.a,R.b,h,{...o,inn:-1,open:v('back',R.a+T,R.b-T,back)})
  l.wall('v',R.a+T/2,T,R.D-T,h,{...o,inn:1,open:v('left',T,R.D-T,side)});l.wall('v',R.b-T/2,T,R.D-T,h,{...o,inn:-1,open:v('right',T,R.D-T,side)})
  if(ground&&R.up)for(const d of R.doors){const q=d.w/2+.1,V=v=>R.D-v;l.box(d.at,V(-1.28),-1,2*q,.1,3.6,'dark');for(const s of [-1,1])l.box(d.at+s*q,V(-.62),-1,.08,1.3,3.6,'soft');l.box(d.at,V(-.62),2.55,2*q,1.4,.08,'white');for(let i=0;i<4;i++)l.box(d.at,V(-.2-i*.3),-.17*i-.3,2*q,.3,.3,'stone');l.lamp(d.at,V(-.7),2.55,.9,.25);l.box(d.at,V(T+.03),2.78,1.5,.05,.28,'dark');l.say('楼梯间　下楼',d.at,V(T+.06),2.83,.17,{col:'paper'})}
  else if(ground)for(const d of R.doors){const s=d.side==='front'||d.side==='back',w=d.w/2-.04,c=d.side==='front'?.1:d.side==='back'?R.D-.1:d.side==='left'?R.a+.1:R.b-.1,H=min(2.75,h-.2)
@@ -77,7 +77,36 @@ function corridor(R,o){
   if(g)o.lobby?.(l,{h0,h1,c0,c1,dbl,W,R,ch,d});else{l.put('bench',h1-1.65,T+.5,PI,0);l.put('plant',h1-.4,T+.45);l.put('plant',h0+.5,T+.45)}
   for(let i=0;i<(m||3);i++){const u=a+1+(b-a-2)*d(),v=c0+(dbl?.45:.4);if(dbl&&(C<2.5||rooms.some(r=>r.out<0&&[r.u0,r.u1].some(x=>abs(u-x)<2.4)||r.out>0&&abs(u-r.u0)<1.6)))continue;if(abs(u)>2.4&&!l.low.some(s=>s.lo<1.2&&s.hi>.2&&s.q[0][0]-.5<u&&s.q[2][0]+.5>u&&min(s.q[0][1],s.q[2][1])-.45<v&&max(s.q[0][1],s.q[2][1])+.45>v))l.folk.push([u,v,d()*6.28,floor(d()*9),false])}
   return l}
- return {ground:storey(0),upper:n>1?storey(1):null,marks,stairs:n>1?[flights(R,W,true),flights(R,W,false)]:null,cap:n>1?cap(R,W):null,well:W}
+ // Open landing on the observation floor. Keep the same stair void and stair cap.
+ let deck=null
+ if(R.deck){
+  const l=deck=new Layout()
+  l.slab(a,0,b,D,0,W.hole,'floor',15)
+  shell(l,R,0,{openFront:true,win:{w:3.35,gap:.28,lo:.46,hi:ch-.25}})
+  // The lake side is a covered lookout, with a guardrail and solid piers.
+  l.rail(a,.12,b,.12,0,1.16)
+  l.solid((a+b)/2,.12,b-a,.20,0,ch)
+  l.box((a+b)/2,.12,ch-.16,b-a,.37,.32,'stone')
+  for(let j=0;j<=5;j++){
+   const x=a+.18+(b-a-.36)*j/5
+   l.box(x,.17,0,.36,.36,ch,'stone')
+   l.box(x,.17,0,.48,.48,.34,'dark')
+   l.solid(x,.17,.48,.48,0,ch)
+  }
+  lid(l,R,W.hole);l.shade(a+T,T,b-T,D-T,0,ch,.58)
+  lamps(l,a+.9,.7,b-.9,D-.7,ch,4.4,5.1)
+  for(const u of [a+2.2,b-2.2]){
+   for(const v of [D*.33,D*.66])l.put('bench',u,v,u<0?-PI/2:PI/2,0)
+   l.put('plant',u,1.5);l.put('plant',u,D-1.4)
+  }
+  // A low parapet follows the opening, leaving the last flight clear.
+  const [x,y,r,t]=W.hole
+  l.rail(x,y,x,t);l.rail(r,y,r,t);l.rail(x,t,r,t)
+  l.box(x-.1,y,0,.32,.26,2.65,'stone')
+  l.box(x-.1,y-.145,1.8,.72,.08,.44,'dark')
+  l.say('23 楼',x-.1,y-.2,1.8,.18,{col:'paper'})
+ }
+ return {deck,ground:storey(0),upper:n>1?storey(1):null,marks,stairs:n>1?[flights(R,W,true),flights(R,W,false)]:null,cap:n>1?cap(R,W):null,well:W}
 }
 const title=(l,R,u,v,z,size=.55,a=0,col='deep')=>{const s=R.title||R.name;l.say(s,u,v,z,min(size,(R.wide||8)/s.length/1.08),{f:'x',a,col})}
 const KIND={

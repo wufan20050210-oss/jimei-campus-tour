@@ -15,7 +15,7 @@ void main(){float th=(u.x-.5)*6.2831853,ph=(u.y-.5)*3.14159265;vec3 d=vec3(cos(p
  if(moon>.01){float a=acos(clamp(g,0.,1.));vec3 e=normalize(cross(sun,vec3(0,1,0)));float t=dot(d-sun,e);c=mix(c,vec3(.95,.96,.90)*(.88+.12*n(vec2(t,d.y-sun.y)*150.)),moon*(1.-smoothstep(.021,.024,a)));c+=moon*vec3(.42,.52,.78)*(.30*exp(-a*16.)+.10*exp(-a*4.));}
  vec2 q=d.xz/(y+.12)*1.15;float big=fbm(q*.55+7.),small=fbm(q*2.3+fbm(q*1.3)*1.4),thick=max(0.,cloud-1.);float a=smoothstep(.70-.46*cloud-.5*thick,.97-.46*cloud,small*.62+big*.52)*mix(smoothstep(.02,.2,y),1.,min(1.,thick*2.));
  float lit=fbm(q*2.3+vec2(-.22,.16)+fbm(q*1.3)*1.4);vec3 k=mix(cd,cl,clamp(.62+(small-lit)*2.4,0.,1.));k=mix(k,glow,low*glowK*.16*pow(g,2.));c=mix(c,k,a*mix(.86,.62,min(1.,thick*2.))*mix(smoothstep(-.02,.14,y),1.,0.));
- float amber=low*smoothstep(1.9,2.58,glowK);
+ float amber=low*smoothstep(1.85,2.45,glowK);
  c=mix(c,mix(vec3(.23,.23,.33),vec3(.50,.34,.42),lit),amber*smoothstep(.028,.135,y)*(.72+.28*small));
  c+=(h(u*vec2(911.,577.))-.5)/255.;
  gl_FragColor=vec4(c,1.);
