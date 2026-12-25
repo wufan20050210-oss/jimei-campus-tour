@@ -1,6 +1,6 @@
 # 在集美，走过四季
 
-[双校区漫游](https://wufan20050210-oss.github.io/jimei-campus-tour/) · [实机宣传片](https://wufan20050210-oss.github.io/jimei-campus-tour/film.html) · [四季 360° 全景](https://wufan20050210-oss.github.io/jimei-campus-tour/seasons.html)
+[双校区漫游](https://wufan20050210-oss.github.io/jimei-campus-tour/) · [宣传片 MP4](https://wufan20050210-oss.github.io/jimei-campus-tour/trailer.mp4) · [分章节观看](https://wufan20050210-oss.github.io/jimei-campus-tour/film.html) · [四季 360° 全景](https://wufan20050210-oss.github.io/jimei-campus-tour/seasons.html)
 
 个人创作，非学校官方网站。建筑与道路依据公开资料及实拍进行近似复原，部分室内布局、景观、夜景照明为创作性推演。秋色及积雪属于艺术化场景。请以现场标示为准。
 
