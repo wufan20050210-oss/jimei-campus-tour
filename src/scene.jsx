@@ -130,7 +130,7 @@ function windows(cp,ks,ind,nm){
 }
 function combine(root,clear=false){
  root.updateMatrixWorld(true)
- const cp=[],nm=[],cs=[],ks=[],ind=[],walk=[],green=[],tr=new T.Vector3(),rot=new T.Matrix3()
+ const fieldRanges=[],cp=[],nm=[],cs=[],ks=[],ind=[],walk=[],green=[],tr=new T.Vector3(),rot=new T.Matrix3()
  root.traverse(o=>{
   if(!o.isMesh||/spray/.test(o.material.name)||/clear/.test(o.material.name)!==clear)return
   const geo=o.geometry,ix=geo.index,p=geo.attributes.position,n=geo.attributes.normal,first=cp.length/3,line=/trim/.test(o.material.name)
@@ -141,6 +141,13 @@ function combine(root,clear=false){
    tr.fromBufferAttribute(n,i).applyMatrix3(rot).normalize();nm.push(tr.x,tr.y,tr.z)
    cs.push(r,g,b);ks.push(kind)
   }
+  // Fields is the base slab. Keep the athletics finish, inlays and paint in
+  // separate depth bands without changing the height used by feet or shadows.
+  if(!clear && /^(Athletics|Courts)__/.test(o.name)){
+   const paint=/__(trim|whtile)/.test(o.name)
+   const inlay=/^Athletics__turf|__(courtred|courtcream|sandlite)/.test(o.name)
+   fieldRanges.push([first,first+p.count,paint?3:inlay?2:1])
+  }
   const from=ind.length;for(let i=0;i<(ix?ix.count:p.count);i++){const q=first+(ix?ix.getX(i):i);ind.push(q);if(!line)walk.push(q)}
   const foot=/^MAT_white(\.\d+)?$/.test(o.material.name);if(foot||PLANTS.test(o.material.name))green.push([first,first+p.count,from,ind.length,foot])
   geo.dispose();o.material.dispose()
@@ -148,7 +155,15 @@ function combine(root,clear=false){
  const geo=new T.BufferGeometry()
  for(let [attr,val] of [['position',cp],['normal',nm],['color',cs]])geo.setAttribute(attr,new T.Float32BufferAttribute(val,3))
  if(!ind.length)return null
- if(!clear){addFloor(cp,walk,ks);windows(cp,ks,ind,nm);geo.setAttribute('kind',new T.Float32BufferAttribute(ks,1))}
+ if(!clear){addFloor(cp,walk,ks);windows(cp,ks,ind,nm);geo.setAttribute('kind',new T.Float32BufferAttribute(ks,1))
+  const layers=new Uint8Array(ks.length)
+  for(const [lo,hi,band] of fieldRanges)for(let i=lo;i<hi;i++){
+   const y=cp[i*3+1]
+   if(y>.022 && y<.083 && nm[i*3+1]>.94)
+    layers[i]=band===3?3:y>.051?2:band
+  }
+  geo.setAttribute('fieldLayer',new T.BufferAttribute(layers,1))
+ }
  geo.setIndex(ind);geo.computeBoundingSphere();geo.userData.green=green
  return new T.Mesh(geo,clear?pane():cladding())
 }

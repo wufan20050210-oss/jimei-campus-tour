@@ -346,6 +346,13 @@ export function cladding(inside=false){
  m.customProgramCacheKey=()=>inside?'in':sheer.on?'out':'solid';if(!inside){sheer.skins.add(m);m.addEventListener('dispose',()=>sheer.skins.delete(m))}
  m.onBeforeCompile=s=>{if(inside)for(const u of ['uHdr','uEcho','uPast','uPastVP','uTime','uSunny','uTank','uTankR'])s.uniforms[u]=air[u];else wire(s)
   s.vertexShader=VERT+(inside?'varying vec3 vWw;\n':'')+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvFlood=step(50.,kind);vKind=kind-100.*vFlood;vW=position;vNw=normal;'+(inside?'vWw=(modelMatrix*vec4(position,1.)).xyz;':'')).replace('#include <project_vertex>','#include <project_vertex>\nif(vKind>36.5&&vKind<36.7)gl_Position=projectionMatrix*vec4(mvPosition.xyz*.9988,1.);')   // paint on the road wins against the road, however far away
+  if(!inside){
+   // Each step spans five 24-bit depth values. Offset clip Z only.
+   // Fade in before coplanar finishes become sub-pixel at oblique angles.
+   s.vertexShader='attribute float fieldLayer;\n'+s.vertexShader.replace('#include <project_vertex>',
+    `#include <project_vertex>
+     gl_Position.z -= fieldLayer * (10.0 / 16777215.0) * gl_Position.w * smoothstep(6.0, 26.0, gl_Position.w);`)
+  }
   s.fragmentShader=(inside?'varying vec3 vWw;\nuniform float uTime;uniform float uSunny;uniform vec4 uTank[2];uniform vec4 uTankR[2];\n'+ECHO:BROKEN+SIEVE+AIR)+FRAG+(inside?'':OUTSIDE)+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+(inside?'':(sheer.on?'float gone=broken(vW);if(gone>1.5||sieve(vW,abs(vNw.y),1.2))discard;diffuseColor.rgb*=1.-.62*gone;':'')+'vec3 aN=normalize(vNw);Air aA=around(vW,aN,vKind);')+'if(vKind>.5)diffuseColor.rgb=clad(diffuseColor.rgb,vKind,vW,normalize(vNw));'+(inside?'':'diffuseColor.rgb=weathered(diffuseColor.rgb,vKind,vW,aN,aA);'))
    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nif(rough>0.)roughnessFactor=rough;').replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nif(tilt.x!=0.||tilt.y!=0.)normal=normalize(normal+(viewMatrix*vec4(tilt.x,0.,tilt.y,0.)).xyz);if(dot(bump,bump)>0.)normal=normalize(normal+(viewMatrix*vec4(bump,0.)).xyz);')
    .replace('#include <opaque_fragment>',`if(vKind>6.5&&vKind<7.5){vec3 V=normalize(vW-cameraPosition),N=normalize(vNw);if(dot(V,N)>0.)N=-N;float pr=(vKind-7.)*2.5;vec2 pid=vec2(floor(dot(vW.xz,vec2(-N.z,N.x))/1.45),floor(vW.y/1.7))+pr*61.;vec3 R=reflect(V,normalize(N+vec3(h21(pid)-.5,h21(pid+3.)-.5,h21(pid+8.)-.5)*.030));float f=.20+.66*pow(1.-abs(dot(V,N)),2.4);
