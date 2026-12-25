@@ -4,7 +4,7 @@
 import {Layout} from './layout.mjs'
 const {PI,sin,cos,abs,max,min,round,hypot}=Math
 const S=[-1,1],IRON=0x5a6066,CURB=0x2a2d30,BLACK=0x24272a,BLUE=0x2450b8,NAVY=0x24375c,ORANGE=0xe98a2c,CONC=0xa9aba6,TILE=0xdedacf,BRICK=0xc58b76,SAND=0xd2ab7c,OAK=0xd6b683,SLAT=0xb59068,GREY=0x8d979c,DOORGREY=0x5d7384,INK=0x2b2f33,POL=15.3,STEP=0x5b6c7c,RISE=0x30465c
-const F1=4.2,F2=9,H3=12.2,TOP=18.9,IN=7.45,WE=4.1,CE=3.5,EV=67.1,BAY=i=>.2+7.1*i          // floors, line of the shop windows, edge of the well, end of the halls, rhythm of the fronts
+const F1=4.8,F2=9.7,H3=13.2,TOP=17.8,IN=7.45,WE=4.1,CE=3.5,EV=67.1,BAY=i=>.2+7.1*i          // floors, line of the shop windows, edge of the well, end of the halls, rhythm of the fronts
 const SLOTS=[-12.4,-11,-9.6,-8.2],BRIDGE=[[23,25.6],[42,44.6]]
 /** the parts of a rectangle outside the holes */
 function cover([a,b,c,d],holes){const cut=(p,q,i)=>[...new Set([p,q,...holes.flatMap(h=>[h[i],h[i+2]])])].filter(x=>x>=p&&x<=q).sort((x,y)=>x-y),U=cut(a,c,0),V=cut(b,d,1),o=[]
@@ -97,8 +97,8 @@ export function mall(R){
  for(const [p,q] of BRIDGE)for(const v of [p,q])iron(l,-WE,v,WE,v,F1);iron(l,-WE,60,WE,60,F1);iron(l,-2.5,62,2.5,62,F2);iron(l,-WE,7.45,-2.5,7.45,F2);iron(l,.05,7.45,WE,7.45,F2)
  // ---- the stair: down on the north side, up on the south side; blue risers below, dark blue steps above, a cage of rods at its foot
  const GO=[-2.4,-.12],UP=[.12,2.4]
- steps(l,...UP,7.45,11.35,0,2.1,13,CONC);l.floor(-2.4,11.35,2.4,13.35,2.1,.2,CONC,POL);l.box(0,12.35,1.86,4.8,2,.05,'white');steps(l,...GO,11.35,7.5,2.1,F1,13,0x3a3f44,0x2a5fb0)
- steps(l,...UP,7.5,11.7,F1,6.6,15,STEP,RISE);l.floor(-2.4,11.7,2.4,13.6,6.6,.2,STEP,POL);l.box(0,12.65,6.34,4.8,1.9,.06,'white');steps(l,...GO,11.7,7.5,6.6,F2,15,STEP,RISE)
+ steps(l,...UP,7.45,11.35,0,2.4,15,CONC);l.floor(-2.4,11.35,2.4,13.35,2.4,.2,CONC,POL);l.box(0,12.35,2.16,4.8,2,.05,'white');steps(l,...GO,11.35,7.5,2.4,F1,15,0x3a3f44,0x2a5fb0)
+ steps(l,...UP,7.5,11.7,F1,7.25,15,STEP,RISE);l.floor(-2.4,11.7,2.4,13.6,7.25,.2,STEP,POL);l.box(0,12.65,6.99,4.8,1.9,.06,'white');steps(l,...GO,11.7,7.5,7.25,F2,15,STEP,RISE)
  for(const [z0,z1,z2] of [[0,2.1,F1],[F1,6.6,F2]]){const e=z0?11.7:11.35,f=z0?13.6:13.35;iron(l,2.42,7.5,2.42,e,z0,z1);iron(l,.1,7.5,.1,e,z0,z1);iron(l,-.1,e,-.1,7.5,z1,z2);iron(l,-2.42,e,-2.42,7.5,z1,z2);iron(l,-2.42,f,2.42,f,z1);for(const s of S)iron(l,s*2.42,e,s*2.42,f,z1)}
  // slogan boards on the railing of the landing: the red one can be read
  l.box(1.55,13.43,2.24,1.6,.03,.92,0xc41f24);l.say('学车',1.55,13.45,2.42,.62,{f:'h',a:PI,col:0xf4d13a});l.say('学车',1.55,13.41,2.42,.62,{f:'h',col:0xf4d13a});l.box(-.35,13.43,2.24,2.0,.03,.92,0xe9b7b9)

@@ -157,7 +157,7 @@ export const SPECIAL={
  陈延奎图书馆:{fix:R=>Object.assign(R,{a:-31,b:31,D:56.5,H:4.4,n:4,num:2}),make:yankui},
  嘉庚图书馆:{fix:R=>Object.assign(R,{a:-28,b:28,D:47,H:4.2,n:min(4,max(3,R.n))}),make:court},
  光前体育馆:{fix:R=>Object.assign(R,{a:-35.2,b:35.2,D:85.1,H:min(12.6,max(9.6,R.top-.6)),n:1}),make:arena,sunk:true,lead:true},
- 玻璃房:{fix:R=>Object.assign(R,{a:-18.05,b:14.9,D:74.55,H:4.5,n:3}),make:mall,sunk:true,lead:true},
+ 玻璃房:{fix:R=>Object.assign(R,{a:-16.75,b:16.7,D:74.55,H:4.8,n:3}),make:mall,sunk:true,lead:true},
  陈企标体育馆:{fix:R=>Object.assign(R,{a:-39.6,b:23.8,D:81.5,H:13,n:1}),make:chengyi},
  ...Object.fromEntries([1,2,3,4,5].map(i=>['集友楼'+i+'号',{fix:R=>Object.assign(R,{H:3.1,n:18})}])),
  中山纪念楼:{fix:R=>R,make:museum},集美大学综合训练馆:{fix:R=>Object.assign(R,{H:min(11,R.H)}),make:badminton},

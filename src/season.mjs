@@ -9,11 +9,11 @@ export const SEASON=[['spring','春'],['summer','夏'],['autumn','秋'],['winter
 const L=(o)=>({sun:V(...o.sun),sunC:C(o.sunC),sunI:o.sunI,shade:o.shade??1,soft:o.soft??1,up:C(o.up),down:C(o.down),amb:o.amb,fog:C(o.fog),haze:o.haze,s0:C(o.s0),s1:C(o.s1),s2:C(o.s2),glow:C(o.glow??0xffecc0),glowK:o.glowK??1,cloud:o.cloud,cl:C(o.cl??0xffffff),cd:C(o.cd??0xccd9e6),stars:o.stars??0,moon:o.moon??0,low:C(o.low),high:C(o.high),snow:0})
 const DAY={
  clear:L({sun:[-.60,.62,.51],sunC:0xfff3df,sunI:2.55,up:0xeef4ff,down:0xcfc8bd,amb:1.72,fog:0xe6eae8,haze:.0018,s0:0xeae9df,s1:0x9ec6e4,s2:0x558fcf,glow:0xffe0a4,glowK:1.5,cloud:.5,cl:0xfffdf6,cd:0xd0d6dd,low:0x9aaeb2,high:0x4c80a8}),
- dusk:L({sun:[-.97,.17,.2],sunC:0xff9a58,sunI:2.5,shade:.85,up:0xe2ccd2,down:0xb39a8e,amb:1.42,fog:0xe9b8a0,haze:.0036,s0:0xffc08a,s1:0xe996a0,s2:0x6d70ae,glow:0xffb060,glowK:2.6,cloud:.58,cl:0xffc9a8,cd:0xa8749a,low:0xd99a80,high:0x8f78a8}),
+ dusk:L({sun:[-.97,.17,.2],sunC:0xff9a58,sunI:2.5,shade:.85,up:0xe2ccd2,down:0xb39a8e,amb:1.42,fog:0xe1a27c,haze:.0029,s0:0xffad46,s1:0xd47b65,s2:0x394361,glow:0xffbd54,glowK:2.85,cloud:.86,cl:0xffbf9f,cd:0x514463,low:0xd99a80,high:0x8f78a8}),
  rain:L({sun:[-.4,.85,.32],sunC:0xdde5ea,sunI:.42,shade:.45,soft:4,up:0xd3dce2,down:0x9a9a94,amb:1.62,fog:0xb7c2c7,haze:.0062,s0:0xc2ccd0,s1:0xaeb9c0,s2:0x8c99a4,glowK:0,cloud:1.6,cl:0xc6cfd4,cd:0x8c98a2,low:0x9aa8ae,high:0x8794a0}),
  snow:L({sun:[-.55,.72,.42],sunC:0xe6effc,sunI:.95,shade:.42,soft:5,up:0xeaf1fb,down:0xc4ccd6,amb:1.82,fog:0xdee6ee,haze:.0050,s0:0xe4eaf0,s1:0xd2dbe4,s2:0xb2c0ce,glowK:.12,cloud:1.5,cl:0xe8eef4,cd:0xbcc8d4,low:0xc4d0dc,high:0xa8b8ca})}
 const NIGHT={
- clear:L({sun:[.5,.74,-.45],sunC:0xa9c0ef,sunI:.46,shade:.6,soft:3,up:0x43588f,down:0x2c3043,amb:.98,fog:0x232a48,haze:.0019,s0:0x4c456c,s1:0x1b2a5c,s2:0x0a1536,glow:0x9fb6e8,glowK:.3,cloud:.44,cl:0x46507e,cd:0x20294e,stars:1,moon:1,low:0x2a3158,high:0x101c40}),
+ clear:L({sun:[.5,.74,-.45],sunC:0xa9c0ef,sunI:.46,shade:.6,soft:3,up:0x43588f,down:0x2c3043,amb:.98,fog:0x17344c,haze:.00165,s0:0x254d6b,s1:0x103354,s2:0x06172f,glow:0x9fb6e8,glowK:.3,cloud:.35,cl:0x315578,cd:0x122b42,stars:1,moon:1,low:0x2a3158,high:0x101c40}),
  rain:L({sun:[.3,.88,-.3],sunC:0x8fa3c4,sunI:.22,shade:.3,soft:4,up:0x4e5d7c,down:0x353a47,amb:1.24,fog:0x1c2432,haze:.0060,s0:0x232c3c,s1:0x1a2230,s2:0x121926,glowK:0,cloud:1.6,cl:0x2c3546,cd:0x181f2c,low:0x222c3c,high:0x1a2230}),
  snow:L({sun:[.4,.8,-.4],sunC:0xa9bce0,sunI:.36,shade:.35,soft:5,up:0x64799f,down:0x3f4a62,amb:1.22,fog:0x2c3852,haze:.0050,s0:0x34425e,s1:0x283450,s2:0x1c2740,glowK:0,cloud:1.5,cl:0x44536e,cd:0x28334a,low:0x34425e,high:0x26324c})}
 NIGHT.dusk=NIGHT.clear

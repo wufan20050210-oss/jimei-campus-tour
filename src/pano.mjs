@@ -7,13 +7,13 @@ const params=new URLSearchParams(location.search)
 let want={s:0,c:0,n:0},shown=null,revision=0,yaw,pitch,dirty=true
 for(const k in want)want[k]=Math.min(k==='s'?3:1,Math.max(0,parseInt(params.get(k))||0))
 const lim=(x,a,b)=>Math.max(a,Math.min(b,x))
-function reset(){yaw=shown?.c?-.69:-.78;pitch=-.235;cam.fov=innerWidth<innerHeight?81:65;dirty=true}
+function reset(){yaw=shown?.c?-2.54:-.78;pitch=shown?.c?-.14:-.235;cam.fov=innerWidth<innerHeight?81:65;dirty=true}
 function size(){renderer.setPixelRatio(Math.min(2,devicePixelRatio||1));renderer.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;dirty=true}
 function frame(){requestAnimationFrame(frame);if(!dirty||!shown)return;pitch=lim(pitch,-1.53,1.53);cam.fov=lim(cam.fov,26,96);cam.lookAt(-Math.cos(pitch)*Math.cos(yaw),Math.sin(pitch),-Math.cos(pitch)*Math.sin(yaw));cam.updateProjectionMatrix();renderer.render(scene,cam);dirty=false}
 function tabs(){for(let b of buttons)b.setAttribute('aria-pressed',want[b.dataset.v[0]]===+b.dataset.v[1])}
 function load(){
  const id=++revision,{s,n,c}=want,idx=c*8+s*2+n;tabs();status.textContent='正在展开全景…'
- loader.load('pano/'+idx+'.webp',t=>{
+ loader.load(window._pano?.[idx]||'pano/'+idx+'.webp',t=>{
   if(id!==revision){t.dispose();return}
   t.colorSpace=SRGBColorSpace;t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy())
   const prev=sphere.material.map;sphere.material.map=t;sphere.material.needsUpdate=true;prev?.dispose()

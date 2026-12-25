@@ -279,7 +279,31 @@ vec3 shine(vec3 light,vec3 c,float k,vec3 p,vec3 n,Air a){float up=abs(n.y);vec3
   if(k>17.5&&k<18.5)light+=c*uLamps*1.35;
   if(k>8.2&&k<8.4||k>4.6&&k<4.8||k>34.9&&k<36.95)light=mix(light,town(light,c,k,p,n),uLamps);
   if(k>13.1&&k<13.3)light+=c*vec3(1.,.55,.22)*uLamps*(.16+1.5*exp(-max(p.y-.45,0.)/.34)*step(up,.6));
-  if(vFlood>.5&&(k<6.5||k>7.5))light+=floodlit(c,p,n)*uLamps;
+  if(vFlood>.5&&(k<6.5||k>7.5)){
+   vec3 litWall=floodlit(c,p,n);
+   // Jingqi's crown, vertical edging and warm eave lights. Keep the avenue and nearby trees dark.
+   if(p.z< -550.&&p.z> -809.){
+    vec2 local=abs(p.xz-vec2(0.,-776.));float h=p.y;
+    litWall*=vec3(.58,.43,.30);
+    if(max(local.x,local.y)<26. && h>21.){
+     float front=abs(n.z)>.57?p.x:p.z+776.;
+     float trim=abs(abs(front)-14.1),gap=abs(mod(front+2.32,4.64)-2.32);
+     float fw=clamp(fwidth(front),.085,1.75);
+     float cornice=exp(-abs(h-75.9)*1.9)+.72*exp(-abs(h-82.15)*2.8);
+     float uplight=exp(-gap*gap/.43)*(.23+.65*exp(-mod(h-22.,15.)*.25));
+     float spine=(1.-smoothstep(.11,.20+fw,trim))*.72;
+     float crown=smoothstep(82.,97.,h)*(.04+.12*abs(n.y));
+     if(h>82.3){
+      // Keep the orange tile body visible behind the much brighter white ridges.
+      float pale=smoothstep(.47,.8,c.g/max(.01,c.r));
+      litWall*=mix(vec3(.70,.28,.18),vec3(1.,.98,.65),pale);
+      crown+=pale*(.64+.47*smoothstep(98.,105.,h));uplight*=.18;spine=0.;
+     }
+     litWall+=vec3(1.,.43,.058)*(crown+cornice+spine+uplight)*(.65+.42*max(c.r,c.g));
+    }
+   }
+   light+=litWall*uLamps;
+  }
   if(k>6.5&&k<7.5){float r=(k-7.)*2.5;if(r>1.15)r=.84+.15*h21(vec2(floor(p.y/4.1),11.));else if(r>1.05)r=.05+.9*h21(vec2(floor(p.y/3.2),3.)+floor(p.xz/41.)*7.);   // a wall of glass: whole storeys, whichever way its panes are turned
    float on=step(mix(.44,.80,vFlood),r)*step(.001,k-7.);light=mix(light,room(p,n,r,vFlood)*mix(.95,.72,vFlood),on*uLamps*.92);}
  }

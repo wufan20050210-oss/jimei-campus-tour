@@ -1,3 +1,4 @@
+import {horizon} from './skyline.mjs'
 import React from 'react'
 import {unpackFolk} from './folk.mjs'
 import {grove as woodland} from './trees.mjs'
@@ -165,11 +166,12 @@ function loadZone(i){
 }
 function region(y){return clamp(data.bounds.filter(n=>y>=n).length-1,0,5)}
 function visible(){
+ rails?.update(S.x,S.y,C.bird>.5)
  for(const c of group.children){
   if(!c.userData.trees)continue
   const i=c.userData.ix
-  const bird=S.view===2||C.bird>.02||S.fly?.z>24,up=C.bird>.3&&kite.pose.last,[ex,ey,ez]=up?up.eye:[S.x,S.y,0];rails?.update(S.x,S.y,C.bird>.5)
-  c.visible=bird||(data.bounds[i]<S.y+535&&data.bounds[i+1]>S.y-535)
+  const bird=!!S.cine||S.view===2||C.bird>.02||S.fly?.z>24,up=C.bird>.3&&kite.pose.last,[ex,ey,ez]=up?up.eye:[S.x,S.y,0]
+  const reach=mobile?310:S.fine?.low?360:535; c.visible=bird||(data.bounds[i]<S.y+reach&&data.bounds[i+1]>S.y-reach)
   if(c.visible)c.userData.trees.userData.lod(ex,ey,up?ez>150||2:false)
  }
 }
@@ -183,7 +185,7 @@ async function stream(){
   for(let n=0;n<6;n++){
    const i=region(S.y)
    const next=[i,i+1,i-1,i+2,i-2,i+3,i-3,i+4,i-4,i+5,i-5].find(j=>j>=0&&j<6&&!active[j]&&(S.view===2||S.fly?.z>24||data.bounds[j]<S.y+600&&data.bounds[j+1]>S.y-600))
-   if(next==null||S.home){ // nothing urgent: fetch the rest one at a time, so the bird's-eye view is ready when asked for
+   if(next==null||S.home){if(mobile||navigator.connection?.saveData)break; // nothing urgent: fetch the rest one at a time, so the bird's-eye view is ready when asked for
     const rest=[0,1,2,3,4,5].find(j=>!active[j]);if(rest!=null&&!S.home&&clockNow>(S.idleAt||0)){S.idleAt=clockNow+2.5;await loadZone(rest)}
     break
    }
@@ -996,7 +998,7 @@ function tick(t,dt){
  const P=S.view===1,A=S.view===2
  S.fl=groundAt(S.x,S.y,S.fl||0);S.gh=damp(S.gh,S.fl,S.fl>S.gh+.02||S.fl<S.gh-.02?13:16,dt)
  // springs: about half a second between first and third person, a little longer up to the bird's-eye view
- spring('third',P?0:1,.24,dt);spring('bird',A&&!(kite.S.phase==='rise'&&kite.S.p<1.2&&C.bird<.01)?1:0,A?.42:clamp((C.away||0)/420,.36,.85),dt);spring('ride',S.bike&&!S.fall?1:0,.16,dt);spring('coach',S.bus||S.drive?1:0,.2,dt);spring('wheel',S.drive?1:0,.3,dt);spring('zoom',S.zoom,.14,dt);spring('kick',clamp((S.v-3.4)/9,0,1),.35,dt)
+ spring('third',P?0:1,.34,dt);spring('bird',A&&!(kite.S.phase==='rise'&&kite.S.p<1.2&&C.bird<.01)?1:0,A?.42:clamp((C.away||0)/420,.36,.85),dt);spring('ride',S.bike&&!S.fall?1:0,.16,dt);spring('coach',S.bus||S.drive?1:0,.2,dt);spring('wheel',S.drive?1:0,.3,dt);spring('zoom',S.zoom,.14,dt);spring('kick',clamp((S.v-3.4)/9,0,1),.35,dt)
  if(S.fly)S.fl=S.gh=S.fly.z;else if(S.swim)S.fl=S.gh=S.swim.z;else if(S.air?.over)S.fl=S.gh=S.air.z
  C.gh=damp(C.gh,S.swim?Math.max(S.gh,S.swim.sea-.1):S.gh,S.view===1?40:6,dt)
  const turn=drag||S.view===1?1-Math.exp(-dt*32):1-Math.exp(-dt*17);C.yaw+=wrap(S.yaw-C.yaw)*turn;C.pitch+=(S.pitch-C.pitch)*turn
@@ -1017,12 +1019,12 @@ function tick(t,dt){
  // trunks, posts, columns and leaves in between are thinned out in the shader instead.
  const cx=x+C.ox,cy=y+C.oy,head=lerp(C.eye=damp(C.eye??K.cam,K.cam,7,dt),Math.max(1.3,K.cam+.08),C.ride)*lerp(1,lerp(.33,1,third),C.low)+C.gh+(S.air?.h||0)*(1-third)+(C.up=damp(C.up||0,S.air?.big?S.air.h*.72:0,7,dt))*third+(S.lift_||0)*(1-third)+C.coach*lerp(.4,.75,third)-(S.swim?.55*(1-third):0),rise=.193-clamp(C.pitch,-.65,.37)*.97+.15*C.wheel,full=(5.36+1.1*C.ride+2.9*C.coach-(S.drive?.car?.7:0)*C.wheel)*C.zoom
  const free=S.room?indoorArm(cx,cy,s,c,head,rise,full):outdoorArm(cx,cy,s,c,head,rise,full)
- C.free=free<C.free?Math.min(damp(C.free,free,20,dt),free+.22):damp(C.free,free,3.6,dt)
+ C.free=Math.min(free,damp(C.free??free,free,4.35,dt))
  // under a roof (the long gallery, arcades, canopies) the lens stays below the ceiling instead of sticking in it
- C.lid=damp(C.lid??9,S.room||bird>.02?full:underRoof(cx,cy,s,c,head,rise,full),7,dt)
+ const ceiling=S.room||bird>.02?full:underRoof(cx,cy,s,c,head,rise,full);C.lid=Math.min(ceiling,damp(C.lid??9,ceiling,7,dt))
  const arm=Math.min(C.free,full,C.lid)*third,fp=1-third
  // with the launcher up it looks over the shoulder, so that the crosshair is free
- spring('side',S.armed&&!P&&!A?.78:0,.28,dt);const over=C.side*third*(1-bird)
+ spring('side',S.armed&&!P&&!A?.78:0,.28,dt);const over=C.side*(arm/Math.max(.4,full))*(1-bird)
  // aerial: same pivot, distance grows exponentially so the pull-back keeps an even pace
  const bx=air?air.eye[0]-cx:0,by=air?air.eye[1]-cy:-1,bz=air?air.eye[2]-head:0,far=Math.max(3,Math.hypot(bx,by,bz));C.away=far;const d3=Math.max(.03,arm*Math.hypot(1,rise)),bow=Math.sin(pi*bird)*.42
  const dist3=bird>.0005?Math.exp(lerp(Math.log(d3),Math.log(far),bird)):arm*Math.hypot(1,rise),el=lerp(Math.atan(rise),Math.atan2(bz,Math.hypot(bx,by)),bird)+bow,az=C.yaw+wrap(Math.atan2(-bx,-by)-C.yaw)*bird,turnTo=C.yaw+wrap((air?air.yaw:C.yaw)-C.yaw)*bird
@@ -1030,7 +1032,7 @@ function tick(t,dt){
  S.shake=Math.max(0,S.shake-dt*2.6);const q=S.shake*S.shake*.09*(1-bird)*fp,flat=Math.cos(el)*dist3-sit
  const as=Math.sin(az),ac=Math.cos(az),ls=Math.sin(turnTo),lc=Math.cos(turnTo),ux=cx-as*flat+c*over,uy=cy-ac*flat-s*over
  camera.position.set(ux+q*Math.sin(t*71),bird>.9?head+Math.sin(el)*dist3:Math.max(C.gh+.3+(C.wade=damp(C.wade||0,S.swim?.38:0,6,dt)),groundAt(ux,uy,S.gh+1.2)+.3,head+Math.sin(el)*dist3+q*Math.sin(t*83)),-uy+q*Math.cos(t*67))
- {const on=S.room?0:smooth(third,.02,.2)*(1-bird);lens.value.set(S.room?0:Math.max(.55*smooth(third,.05,.3),6.4*third*(1-third),bird>.002&&bird<.7?Math.min(7,dist3*.5)*smooth(bird,.002,.05)*(1-smooth(bird,.5,.7)):0),C.gh+.35,0,0);C.veil=damp(C.veil||0,C.hid&&!S.room?1:0,C.hid?14:7,dt);see.at.value.set(cx,C.gh+.78,-cy,on);see.wall.value.set(cx,C.gh+.78,-cy,on*(C.veil<.02?0:C.veil))}
+ {const on=S.room?0:smooth(third,.02,.2)*(1-bird);lens.value.set(S.room?0:Math.max(.04*smooth(third,.05,.3),.23*third*(1-third),bird>.002&&bird<.7?Math.min(7,dist3*.5)*smooth(bird,.002,.05)*(1-smooth(bird,.5,.7)):0),C.gh+.35,0,0);C.veil=damp(C.veil||0,C.hid&&!S.room?1:0,C.hid?14:7,dt);see.at.value.set(cx,C.gh+.78,-cy,on);see.wall.value.set(cx,C.gh+.78,-cy,on*(C.veil<.02?0:C.veil))}
  const cp=Math.cos(look);camera.lookAt(camera.position.x+ls*cp,camera.position.y+Math.sin(look),camera.position.z-lc*cp);if(air)camera.rotateZ(-(air.roll||0)*smooth(bird,.6,1))
  if(S.open>0){const hurry=S.view!==0||S.joy[0]||S.joy[1]||Object.values(S.keys).some(Boolean);S.open=Math.max(0,S.open-dt/(hurry?.55:3.4));const k=1-S.open,e=k*k*k*(k*(k*6-15)+10);pose3.copy(camera.position);turn3.copy(camera.quaternion);from3.set(x-s*96+c*84,S.gh+100,-y+c*96+s*84);camera.position.lerpVectors(from3,pose3,e);camera.position.y+=Math.sin(e*pi)*7;back3.set(x+s*30*(1-e),S.gh+lerp(12,1.5,e),-y-c*30*(1-e));camera.lookAt(back3);camera.quaternion.slerp(turn3,smooth(e,.55,1))}
  if(S.bike)camera.rotateZ(-S.lean*.16*(1-bird)*fp-(S.fall?S.fall.tilt:0)*.8*C.low*fp)
@@ -1048,16 +1050,27 @@ function tick(t,dt){
  lake.tick(dt,{y:up?air.eye[1]:S.y,bird:up?air.eye[2]>70:C.bird>.02||S.fly?.z>24,climate:weather.now,fog:sky,fps})
  leader.update(dt,{x,y,z:S.fl||0,room:S.room||S.view===1&&S.armed,home:S.home||S.loading})
  visible();counter++;fpst+=dt
- if(t-timer>.24){timer=t;HUD();mini();stream();inOrder(fabric(),camera.position.x,camera.position.z,camera.position.y,Math.tan(camera.fov*.00873)*(fine?.mode==="fine"?(mobile?2.4:1.37):mobile?3:S.fine?.low?2.14:1.90))}
+ if(t-timer>.24){timer=t;HUD();mini();stream();inOrder(fabric(),camera.position.x,camera.position.z,camera.position.y,Math.tan(camera.fov*.00873)*(fine?.mode==="fine"?(mobile?2.4:1.37):mobile?3:S.fine?.low?2.14:1.90),S.view===2||C.bird>.02||S.fly?.z>24||S.open||S.cine?Infinity:mobile?285:S.fine?.low?340:fine?.mode==="fine"?820:495)}
 }
-/** how far back the camera may go: only something that hides the whole frog, not just a strip of the view, shortens the way */
+/** Sweep the optical centre and four near-plane corners against the actual triangles.
+    This also catches the edge of Yueming's thin awning when only one corner enters it. */
 const pose3=new T.Vector3(),turn3=new T.Quaternion(),back3=new T.Vector3(),from3=new T.Vector3()
+const footprint=[[0,0],[1,1],[-1,1],[1,-1],[-1,-1]]
 function outdoorArm(x,y,s,c,head,rise,full){
- const l=Math.hypot(1,rise),W=fabric();back3.set(-s/l,rise/l,c/l)
- const at=(u,v)=>{from3.set(x+c*u,head+v,-y+s*u);return cast(W,from3,back3,.05,full*l+.35)?.distance??0}
- const m=at(0,0);C.hid=!!m||!!at(.22,-.1)||!!at(-.22,-.1);if(!m)return full;const up=at(0,.55),low=at(0,-.35);if(!up||!low)return full
- const r=at(.5,0),e=at(-.5,0),rr=r&&at(1,0),ee=e&&at(-1,0);if(!(r&&e||rr||ee))return full   // narrower than a metre: a post, not a wall
- C.hid=false;return Math.max(.05,Math.min(m,up,low)/l-.4)
+ const l=Math.hypot(1,rise),W=fabric(),side=C.side||0,sl=side/Math.max(.4,full)
+ back3.set(-s+c*sl,rise,c+s*sl).normalize()
+ const half=Math.max(.084,camera.near*Math.tan(camera.fov*Math.PI/360)+.04)
+ const width=Math.min(.32,half*Math.max(1,camera.aspect))
+ const norm=Math.hypot(l,sl)
+ let safe=full
+ for(const [du,dv] of footprint){
+  const u=du*width,v=dv*half/l
+  from3.set(x+c*u+s*rise*v,head+v,-y+s*u-c*rise*v)
+  const hit=cast(W,from3,back3,.012,norm*safe+.245)
+  if(hit)safe=Math.min(safe,Math.max(.025,(hit.distance-.235)/norm))
+ }
+ C.hid=false
+ return safe
 }
 const up3=new T.Vector3(0,1,0)
 function underRoof(x,y,s,c,head,rise,full){
@@ -1101,7 +1114,7 @@ function Engine(){
   light=new T.DirectionalLight(0xfff4e0,2.25);target=light.target;scene.add(light,target)
   let sz=mobile?1024:Math.min(3072,s.gl.capabilities.maxTextureSize);light.shadow.mapSize.set(sz,sz)
   let extent=mobile?22:40;Object.assign(light.shadow.camera,{left:-extent,right:extent,bottom:-extent,top:extent,near:3,far:470});light.shadow.camera.updateProjectionMatrix()
-  light.shadow.normalBias=.032;light.shadow.bias=-.000143;scene.add(group);group.visible=false
+  light.shadow.normalBias=.032;light.shadow.bias=-.000143;scene.add(group);group.add(horizon());group.visible=false
   let prev=performance.now(),n=0;fine=tuner({mobile,screen:SHARP,apply:q=>{S.fine=q;s.setDpr(q.out);if(dark){dark.scale=q.scale;dark.ink=mobile||q.low?0:.74}}})
   renderer.info.autoReset=false
   function report(){
@@ -1575,5 +1588,5 @@ stick.onpointermove=e=>{
 }
 stick.onlostpointercapture=stick.onpointerup=stick.onpointercancel=()=>{stickId=null;reset()}
 window.jmuMetrics=()=>({fps,calls:S.calls,tris:S.tris,regions:Object.keys(active).length,view:S.view,yaw:S.yaw,head:S.head,mode:mode(),pace:pace(),v:S.v,bike:S.bike,bus:S.bus&&{id:S.bus.id,s:S.bus.s,next:S.bus.next.name,off:S.bus.off},armed:S.armed,scan:S.scan?.kind,ask:S.ask&&Object.keys(S.ask)[0],lean:S.lean,fall:S.fall&&{kind:S.fall.kind,way:S.fall.way,t:S.fall.t,up:S.fall.up,dust:S.fall.dust,walk:S.fall.walk,lift:S.fall.lift,tilt:bike?.rotation.z,end:S.fall.end,x:S.fall.x,y:S.fall.y},swans:birds?.list.map(b=>({x:b.x,y:b.y,v:b.v,mood:b.mood})),cam:{third:C.third,bird:C.bird,free:C.free,fov:camera?.fov,p:camera?.position.toArray()},people:(people?.list||[]).filter(n=>n.outer.visible).map(n=>({id:n.id,kind:n.kind,state:n.state,x:n.x,y:n.y,d:n.d})),x:S.x,y:S.y,auto:S.auto,meters:S.meters,loaded:S.ready,rig:Object.keys(rig).filter(i=>/^Arm|^Leg/.test(i))})
-if(location.hash==='#test')window.jmu={sheer,get fine(){return fine},REACH,get solo(){return solo},get lake(){return lake},T,group,cast,get game(){return game},get cam_(){return cam_},wear,crash:(...a)=>crash(...a),getOn,stepOff,get K(){return K},get frog(){return frog},get rig(){return rig},kite,S,C,act,go,lead,forecast,get leader(){return leader},get weather(){return weather},path,block,views,get people(){return people},get birds(){return birds},get camera(){return camera},get scene(){return scene},get gl(){return renderer},settle,look,get gate(){return gate},get rolls(){return rolls},get moves(){return moves},get felled(){return felled},get tubes(){return tubes},get wreck(){return wreck},get houses(){return houses},enter,leave,zone:y=>loadZone(region(y)),emote,get racks(){return racks},get rk(){return rk},get coach(){return coach},data,dark:()=>dark,get town(){return town},get wheel(){return wheel},takeWheel,getOut,bust,hit,blast,wallBy}
+if(location.hash==='#test')window.jmu={outdoorArm,visible,fabric,sheer,get fine(){return fine},REACH,get solo(){return solo},get lake(){return lake},T,group,cast,get game(){return game},get cam_(){return cam_},wear,crash:(...a)=>crash(...a),getOn,stepOff,get K(){return K},get frog(){return frog},get rig(){return rig},kite,S,C,act,go,lead,forecast,get leader(){return leader},get weather(){return weather},path,block,views,get people(){return people},get birds(){return birds},get camera(){return camera},get scene(){return scene},get gl(){return renderer},settle,look,get gate(){return gate},get rolls(){return rolls},get moves(){return moves},get felled(){return felled},get tubes(){return tubes},get wreck(){return wreck},get houses(){return houses},enter,leave,zone:y=>loadZone(region(y)),emote,get racks(){return racks},get rk(){return rk},get coach(){return coach},data,dark:()=>dark,get town(){return town},get wheel(){return wheel},takeWheel,getOut,bust,hit,blast,wallBy}
 createRoot(el).render(<Canvas shadows dpr={SHARP} gl={{antialias:true,alpha:true,powerPreference:'high-performance'}} camera={{fov:52,near:.085,far:4200}} fallback={<p>当前设备无法启动 WebGL 2，请在启用硬件加速的浏览器中打开。</p>}><Engine/></Canvas>)
