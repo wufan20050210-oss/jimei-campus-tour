@@ -1402,7 +1402,7 @@ function drawMap(canvas,x,y,s,full=false){
 function mini(){if(S.mapOld&&clockNow>(S.idleAt||0)){S.mapOld=false;baseMap=null}const a=C.bird>.6&&kite.pose.last;drawMap($('locator'),a?a.eye[0]:S.x,a?a.eye[1]:S.y,a?.62:1.02)}
 const HINT=['点地标或地图上任意一点，纸飞机带你走过去','点击地标传送 · 拖动平移 · 滚轮缩放']
 function fullMap(){
- let list=views.map((v,i)=>(i===0?'<h4>集美大学主校区</h4>':i===6?'<h4>诚毅学院</h4>':i===9?'<h4>体育场馆与食堂</h4>':i===15?'<h4>更多地标</h4>':i===29?'<h4>校门外</h4>':'')+'<button class="rowbtn '+(i===S.near&&!S.home?'sel':'')+'" data-to="'+i+'"><b>'+String(i+1).padStart(2,'0')+'</b>'+v[0]+icon('next')+'</button>').join('')
+ let list=views.map((v,i)=>(i===0?'<h4>集美大学主校区</h4>':i===6?'<h4>诚毅学院</h4>':i===9?'<h4>体育场馆与食堂</h4>':i===15?'<h4>更多地标</h4>':i===29?'<h4>校门外</h4>':i===31?'<h4>主校区 · 二楼连廊</h4>':'')+'<button class="rowbtn '+(i===S.near&&!S.home?'sel':'')+'" data-to="'+i+'"><b>'+String(i+1).padStart(2,'0')+'</b>'+v[0]+icon('next')+'</button>').join('')
  panel('map','校园全景地图','<div class="layout"><div class="mapwrap"><canvas id="map"></canvas><div class="tools"><button id="plus" aria-label="放大">+</button><button id="minus" aria-label="缩小">−</button><button id="center" aria-label="复位">'+icon('expand')+'</button></div><a class="attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></div><div class="list">'+list+'</div></div><div class="mapfoot"><span class="tabs way" role="radiogroup" aria-label="去地标的方式"><button role="radio" data-jump="1" class="'+(jump?'on':'')+'" aria-checked="'+jump+'">直接传送</button><button role="radio" data-jump="0" class="'+(jump?'':'on')+'" aria-checked="'+!jump+'">纸飞机带路</button></span><span id="maphint">'+HINT[+jump]+'</span><span>蓝点是单车，绿方块是小白停车点 · 全程 '+KM+' km</span></div>')
  let el=$('map'),d=mapState={},point
  if(S.mapOld){S.mapOld=false;baseMap=null}
@@ -1417,7 +1417,9 @@ function fullMap(){
  el.onpointercancel=()=>point=null
  el.onpointerup=e=>{if(!point)return;let p=point;point=null;if(Math.hypot(p[0]-e.clientX,p[1]-e.clientY)>5)return
  let x=e.offsetX,y=e.offsetY
- let i=d.pins.findIndex(([u,t,w,a,b,H])=>x>=u&&y>=t&&x<u+w&&y<t+H||Math.hypot(x-a,y-b)<10)
+ let i=-1
+ for(let j=d.pins.length-1;j>=0;j--){const [u,t,w,,,H]=d.pins[j];if(x>=u&&y>=t&&x<u+w&&y<t+H){i=j;break}}
+ if(i<0){let best=10;d.pins.forEach(([,,,a,b],j)=>{const r=Math.hypot(x-a,y-b);if(r<best){best=r;i=j}})}
  if(i>=0)return visit(i)
  if(!jump){const r=el.getBoundingClientRect(),u=d.x+(x-r.width/2)/d.s,v=d.y-(y-r.height/2)/d.s;lead('标记的地方',u,v)}}
 }
