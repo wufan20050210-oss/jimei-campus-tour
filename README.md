@@ -1,10 +1,14 @@
-# 在集美，走过四季
+# 漫步集美
 
-[双校区漫游](https://wufan20050210-oss.github.io/jimei-campus-tour/) · [宣传片 MP4](https://wufan20050210-oss.github.io/jimei-campus-tour/trailer.mp4?v=wide86) · [分章节观看](https://wufan20050210-oss.github.io/jimei-campus-tour/film.html) · [四季 360° 全景](https://wufan20050210-oss.github.io/jimei-campus-tour/seasons.html)
+[双校区漫游](https://manbu-jimei.netlify.app/) · [宣传片 MP4](https://wufan20050210-oss.github.io/jimei-campus-tour/trailer.mp4?v=wide86) · [分章节观看](https://wufan20050210-oss.github.io/jimei-campus-tour/film.html) · [四季 360° 全景](https://wufan20050210-oss.github.io/jimei-campus-tour/seasons.html)
 
 个人创作，非学校官方网站。建筑与道路依据公开资料及实拍进行近似复原，部分室内布局、景观、夜景照明为创作性推演。秋色及积雪属于艺术化场景。请以现场标示为准。
 
 从首页开始漫游，按 WASD 移动，拖动视角，按 Shift 加速，按 1 至 5 调速，按 V 切换视角，按 B 使用航拍。近距离按 F 骑车。点击问号可查看操作并切换自适应、高清和流畅三种画质。手机可滑动取景，使用屏幕摇杆移动。
+
+按住方向键或 WASD 再按空格即可边走边跳，按住 C 可连跳。手机用左手推摇杆，同时用右手点跳跃。向上拖动视角就会抬头。按 J 出拳，击败守卫后会有新的守卫补岗，追捕时留意小地图和星级。
+
+从地图选择吕振万楼或庄汉水楼，走进正门后点「楼层直达」，选二楼连廊，沿走廊走到对面即可进入尚大楼二楼。从尚大楼可以分别走到另两栋楼。陈延奎图书馆的南北两侧拱门通往架空停车层。连廊构造、车位及室内布局为示意。
 
 全景页有两处固定的空中机位，共 16 个时段。拖动旋转，滚轮或双指缩放。在同一校区切换季节与昼夜时镜头方向不变。宣传片可通过章节定位。
 

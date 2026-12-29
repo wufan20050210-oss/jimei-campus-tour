@@ -1,5 +1,6 @@
 import {horizon} from './skyline.mjs'
 import React from 'react'
+import {installHud,updateHud} from './avenue.mjs'
 import {unpackFolk} from './folk.mjs'
 import {grove as woodland} from './trees.mjs'
 import {timber,PLANTS} from './felled.mjs'
@@ -51,7 +52,7 @@ const state={x:-96,y:-1242,yaw:0,pitch:.05,view:0,back:0,home:true,popup:'',read
 // Every pace the visitor can pick, in metres per second.
 const PACE={fly:[['飘着',3.6],['慢飞',6],['飞行',9.5],['快飞',14],['飞快',21]],walk:[['漫步',1.1],['步行',1.8],['快走',2.9],['慢跑',4.3],['快跑',6.4]],bike:[['慢骑',2.5],['轻骑',4.2],['骑行',6.2],['快骑',8.6],['冲刺',12]],bus:[['慢行',3.2],['正常',5.4],['快一点',9],['很快',14],['飞快',20]],drive:[['慢开',4],['正常',8],['快开',12],['飞车',17],['极速',24]],tour:[['慢速',2.2],['正常',4.2],['较快',8],['快速',14],['极速',21]]}
 const mode=()=>S.fly?'fly':S.auto?'tour':S.drive?'drive':S.bus?'bus':S.bike?'bike':'walk',pace=()=>PACE[mode()][S.gear[mode()]]
-const S=state,cache={},active={},url=k=>k+'.glb'
+const S=state,cache={},active={},url=k=>k+'.glb'+(k==='M2_Lake'?'?v='+data.sizes[k]:'')
 // Camera rig. Each value is a critically damped spring, so a view change can be interrupted at any moment.
 const C={ox:0,oy:0,low:0,side:0,third:1,bird:0,free:9,zoom:1,alt:1,yaw:0,pitch:.05,ride:0,coach:0,kick:0,gh:0,vel:{}}
 const spring=(k,to,time,dt)=>{const w=2/time,x=w*dt,e=1/(1+x+.48*x*x+.235*x*x*x),c=C[k]-to,v=C.vel[k]||0,t=(v+w*c)*dt;C.vel[k]=(v-w*t)*e;C[k]=to+(c+t)*e}
@@ -128,13 +129,22 @@ function windows(cp,ks,ind,nm){
   7+.02+.36*h(Math.floor(m[0]/m[3]/3.1),Math.floor(m[1]/m[3]/3.3),Math.floor(m[2]/m[3]/3.1))
  for(let i=0;i<up.length;i++)if(up[i]>=0)ks[i]=mid.get(find(i))[4]+(ks[i]>=100?100:0)
 }
+// Keep signage and white markings intact. Separate the chalky default
+// surfaces into warm stone, weathered brick and cool exterior plaster.
+const finishes=Object.fromEntries(Object.entries({
+ wall:0xe4c2a7,stone:0xafa89f,creamW:0xe4c6a7,cream:0xe0bc9e,plaster:0xe9dccb,
+ brickP:0xcb9177,brickT:0xc67555,granW:0xbfb9af,granS:0xe0dcd3,
+ trimW:0xf1ebde,trim:0xe8dfce,flat:0x9a9188,recess:0x7e898b
+}).map(([k,v])=>[k,new T.Color(v)]))
 function combine(root,clear=false){
  root.updateMatrixWorld(true)
  const fieldRanges=[],cp=[],nm=[],cs=[],ks=[],ind=[],walk=[],green=[],tr=new T.Vector3(),rot=new T.Matrix3()
  root.traverse(o=>{
   if(!o.isMesh||/spray/.test(o.material.name)||/clear/.test(o.material.name)!==clear)return
   const geo=o.geometry,ix=geo.index,p=geo.attributes.position,n=geo.attributes.normal,first=cp.length/3,line=/trim/.test(o.material.name)
-  const {r,g,b}=o.material.color,dry=/^(Courts|Athletics|Racks)__pool/.exec(o.name),kind=dry?dry[1]==='Courts'?33:6:kindOf(o.material.name),piles=/^(Quay|Boardwalk|Lakeside|Pavilion)__(stone|concrete)/.test(o.name);if(kind>11.2&&kind<11.4)sward.copy(o.material.color)
+  const original=o.material.color
+  const swatch=/^(Bldg_|Way_|Hall|POI_|Link_|Dorm_|Teaching|CoveredTrack)/.test(o.name)?finishes[o.material.name.replace(/^MAT_/,'').split(/_f|~|\./)[0]]:null
+  const {r,g,b}=swatch||original,dry=/^(Courts|Athletics|Racks)__pool/.exec(o.name),kind=dry?dry[1]==='Courts'?33:6:kindOf(o.material.name),piles=/^(Quay|Boardwalk|Lakeside|Pavilion)__(stone|concrete)/.test(o.name);if(kind>11.2&&kind<11.4)sward.copy(o.material.color)
   rot.getNormalMatrix(o.matrixWorld)
   for(let i=0;i<p.count;i++){
    tr.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);if(piles&&tr.y<-.55)tr.y=-2.6;cp.push(tr.x,tr.y,tr.z)   // walls and piles stand on the bed of the lake
@@ -186,7 +196,7 @@ function visible(){
   if(!c.userData.trees)continue
   const i=c.userData.ix
   const bird=!!S.cine||S.view===2||C.bird>.02||S.fly?.z>24,up=C.bird>.3&&kite.pose.last,[ex,ey,ez]=up?up.eye:[S.x,S.y,0]
-  const reach=mobile?310:S.fine?.low?360:535; c.visible=bird||(data.bounds[i]<S.y+reach&&data.bounds[i+1]>S.y-reach)
+  const reach=mobile?302:S.fine?.low?318:480; c.visible=bird||(data.bounds[i]<S.y+reach&&data.bounds[i+1]>S.y-reach)
   if(c.visible)c.userData.trees.userData.lod(ex,ey,up?ez>150||2:false,false,
    bird||S.open||S.room||fine?.mode==="fine"?null:{yaw:C.yaw,half:Math.atan(camera.aspect*Math.tan(camera.fov*Math.PI/360)),low:mobile||S.fine?.low})
  }
@@ -200,12 +210,13 @@ async function stream(){
  try{
   for(let n=0;n<6;n++){
    const i=region(S.y)
-   const next=[i,i+1,i-1,i+2,i-2,i+3,i-3,i+4,i-4,i+5,i-5].find(j=>j>=0&&j<6&&!active[j]&&(S.view===2||S.fly?.z>24||data.bounds[j]<S.y+600&&data.bounds[j+1]>S.y-600))
-   if(next==null||S.home){if(mobile||navigator.connection?.saveData)break; // nothing urgent: fetch the rest one at a time, so the bird's-eye view is ready when asked for
+   const next=[i,i+1,i-1,i+2,i-2,i+3,i-3,i+4,i-4,i+5,i-5].find(j=>j>=0&&j<6&&!active[j]&&(S.view===2||S.fly?.z>24||data.bounds[j]<S.y+(mobile?338:465)&&data.bounds[j+1]>S.y-(mobile?338:465)))
+   if(next==null||S.home){if(mobile||navigator.connection?.saveData||S.view!==2)break; // nothing urgent: fetch the rest one at a time, so the bird's-eye view is ready when asked for
     const rest=[0,1,2,3,4,5].find(j=>!active[j]);if(rest!=null&&!S.home&&clockNow>(S.idleAt||0)){S.idleAt=clockNow+2.5;await loadZone(rest)}
     break
    }
-   await loadZone(next);visible();await new Promise(r=>setTimeout(r,200))
+   if(S.view!==2&&!S.fly&&(S.open||Math.abs(S.v)>1||drag)&&Math.max(data.bounds[next]-S.y,S.y-data.bounds[next+1])>140)break
+   await loadZone(next);visible();await new Promise(r=>setTimeout(r,450))
   }
  }catch(e){msg('分区载入失败，请重新选择地点')}
  finally{streaming=false}
@@ -219,7 +230,7 @@ function settle(z=0){ // jump cuts only happen behind the loading screen
   const deck=yard.levels.at(S.x,S.y,.7)
   if(deck>0&&!yard(S.x,S.y,.29,false,deck))z=deck
  }
- S.fl=S.gh=C.gh=groundAt(S.x,S.y,z);S.swim=S.air=null;S.align=0;S.vx=S.vy=S.v=S.steer=S.lean=0;S.head=S.yaw;S.lookT=-9;avatar.rotation.y=pi-S.yaw
+ S.leap=false;S.bufferTo=0;S.fl=S.gh=C.gh=groundAt(S.x,S.y,z);S.swim=S.air=null;S.align=0;S.vx=S.vy=S.v=S.steer=S.lean=0;S.head=S.yaw;S.lookT=-9;avatar.rotation.y=pi-S.yaw
 }
 function aim(i){
  if(S.room)leave(null,true)
@@ -237,13 +248,13 @@ async function go(i,auto=false,finish=false){
  game?.quit(true);cam_?.toggle(false)
  close();S.loading=true;$('loading').hidden=false;progress('正在载入 · '+views[i][0])
  try{
-  await Promise.all([loadZone(region(views[i][5])),new Promise(r=>setTimeout(r,275))])
+  await Promise.all([loadZone(region(views[i][5])),loadZone(region(views[i][3])),new Promise(r=>setTimeout(r,275))])
   aim(i);S.home=false;S.ready=true;group.visible=true;scene.fog=sky;scene.background=null
   $('home').hidden=true;$('hud').hidden=false;document.body.classList.remove('intro')
   if(auto){S.meters=0;S.dodge=S.dodgeTo=0;S.auto=1;S.autoYaw=true;[S.x,S.y]=path.at(0);S.pitch=-.027;settle()}
   visible();HUD();progress('正在准备首帧')
   avatar.visible=true;dark??=/noglow/.test(location.hash)?null:darkroom(renderer,mobile);both()
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{$('loading').hidden=true;S.loading=false;if(opening)S.open=1;msg(finish?'已走完全程 · 从北门外回望校园':auto?'沿校道出发 · 闸机会自动刷脸放行':i===0?(mobile?'走到门楼下的闸机，刷脸或刷卡进校':'走到门楼下的闸机，按 E 刷脸或 Q 刷卡进校'):'已到达  '+views[i][0])}))
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{$('loading').hidden=true;S.loading=false;if(opening)S.open=1;setTimeout(detailPeople,1400);msg(finish?'已走完全程 · 从北门外回望校园':auto?'沿校道出发 · 闸机会自动刷脸放行':i===0?(mobile?'走到门楼下的闸机，刷脸或刷卡进校':'走到门楼下的闸机，按 E 刷脸或 Q 刷卡进校'):'已到达  '+views[i][0])}))
  }catch(e){console.error(e);S.loading=false;$('loading').hidden=true;msg('无法载入该区域，原位置已保留。请重试。')}
 }
 /** brings him to where a level starts: on foot, on a bicycle, in the air, with the launcher or at the wheel of the little white bus */
@@ -276,9 +287,29 @@ function shadow(mode){
  o.userData.step=t=>{const w=t*13;for(const k of [1,-1]){if(L['Leg'+k])L['Leg'+k].rotation.x=mode==='ride'?-.7+k*.5*Math.sin(w*.6):mode==='fly'?.2+.12*k*Math.sin(w*.4):k*.85*Math.sin(w);if(L['Arm'+k])L['Arm'+k].rotation.x=mode==='ride'?-1.15:mode==='fly'?0:-k*.7*Math.sin(w)}if(mode==='fly')f.rotation.x=.9}
  o.visible=false;scene.add(o);return o
 }
+async function peoplePass(name){
+ const r=await fetch(name)
+ if(!r.ok)throw Error(name)
+ return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+}
+async function loadPeople(){
+ if(location.protocol!=='file:'&&!document.getElementById('g_Folk')&&typeof DecompressionStream!=='undefined'){
+  try{
+   await unpackFolk(await peoplePass('people-start.bin'))
+   // Wait for the first frame before spending bandwidth on the near meshes.
+   S.refinePeople=true;return
+  }catch(err){console.warn('采用完整角色包',err)}
+ }
+ await unpackFolk(await bytes('Folk'))
+}
+function detailPeople(){
+ if(!S.refinePeople||navigator.connection?.saveData)return
+ S.refinePeople=false
+ peoplePass('people-detail.bin').then(b=>unpackFolk(b,true)).catch(()=>{S.refinePeople=true})
+}
 async function startup(){
  try{
-  const folk=bytes('Folk').then(unpackFolk);folk.catch(()=>{});const hero=await request('Frog');await folk;frog=hero      // from here to the end of this block nothing waits: the picture loop starts as soon as it sees `frog`
+  const folk=loadPeople();folk.catch(()=>{});const hero=await request('Frog');await folk;frog=hero      // from here to the end of this block nothing waits: the picture loop starts as soon as it sees `frog`
   frog.traverse(o=>{rig[o.name]=o;if(o.isMesh){o.castShadow=o.receiveShadow=true;o.material.side=T.FrontSide}})
   for(const k of ['Leg1','Leg-1','Arm1','Arm-1','Torso'])rest[k]=rig[k].position.clone()
   frog.traverse(o=>{if(o.isMesh)o.material.transparent=true})
@@ -364,7 +395,7 @@ function clearOf(f,u,from,to,free,height){let v=from,z=height(...houses.spot(f,u
 function aside(f,u,free,height,lim){let best=[u,1];for(const d of [0,.6,-.6,1.2,-1.2,1.8,-1.8]){if(!lim(u+d))continue;const v=clearOf(f,u+d,1,3.4,free,height);if(v>best[1]+.3)best=[u+d,v];if(best[1]>2.5)break}return best}
 function past(f,u,v,free,height){if(v<-2.4)return v;const z=height(...houses.spot(f,u,v),f.z);for(let w=v;w>-4.6;w-=.2){const p=houses.spot(f,u,w);if(!free(p,z+1.5))return v;const h=height(...p,z);if(w<-3&&Math.abs(h-z)<.25&&free(p,h))return w}return v}
 function enter(e){
- if(S.room||S.veil||S.bike||S.bus||S.drive||S.jack||S.down||S.fall||S.swim)return;if(S.armed)arm();moves.stop()
+ if(S.room||S.veil||S.air||S.bike||S.bus||S.drive||S.jack||S.down||S.fall||S.swim)return;if(S.armed)arm();moves.stop()
  tone(520,240,.12,.06);noise(.25,.05,900,300,.05)
  veil(()=>{if(S.home)return;game.quit(true);game.count('room');const h=houses.enter(e);S.room=h;const f=h.way.e,[u]=h.R.up?[0]:houses.loc(f,S.x,S.y);const uu=clamp(u,-f.w/2+.6,f.w/2-.6);[S.x,S.y]=houses.spot(f,...aside(f,uu,(p,z)=>!h.block(...p,.36,false,z)&&!h.block(p[0]-f.nx,p[1]-f.ny,.3,false,z),h.at,q=>Math.abs(q)<=Math.max(.6,f.w/2-.45)));S.fl=S.gh=C.gh=h.at(S.x,S.y,f.z);S.vx=S.vy=0;S.view=S.view===2?0:S.view;S.yaw=C.yaw=Math.atan2(-f.nx,-f.ny);avatar.rotation.y=pi-S.yaw;S.pitch=-.04;C.free=.4;C.ox=C.oy=0;S.from=null;indoors(true);houses.show(h,S.fl);HUD();msg(h.R.full+(h.n>1?(h.R.up?' · 2 – '+(h.n+1)+' 楼都能走，从楼梯上去':' · 共 '+h.n+' 层能走，从楼梯上去'):''))})
 }
@@ -376,6 +407,10 @@ function doorway(){
  if(S.veil)return
  if(S.room){houses.show(S.room,S.gh);if(!(clockNow<S.tendAt)){S.tendAt=clockNow+.25;houses.tend(S.room,S.x,S.y,S.gh||0,mobile?2:4)}houses.stir(S.room,S.x,S.y,S.gh||0,clockNow,Math.min(.1,clockNow-(S.stirAt||clockNow)));S.stirAt=clockNow;const d=houses.out(S.room,S.x,S.y,S.fl);if(d)leave(d);return}
  if(S.bike||S.bus||S.drive||S.jack||S.down||S.wind||S.auto||S.fall||S.swim||S.scan||S.armed||S.fly||S.view===2)return
+ if(!S.air&&bridgeNear(1.05)){
+  const e=bridgeNear(1.05)
+  if((S.vx*(e.x-e.px)+S.vy*(e.y-e.py))>.6)return crossBridge(e)
+ }
  const q=houses.near(S.x,S.y,S.fl||0,1.15);if(!q)return
  const K=S.keys,a=Math.hypot(...S.joy)>.3||K.KeyW||K.KeyA||K.KeyS||K.KeyD||K.ArrowUp||K.ArrowDown||K.ArrowLeft||K.ArrowRight;if(!a)return S.push=0
  const m=-(S.vx*q.e.nx+S.vy*q.e.ny);S.push=m>.35?(S.push||0)+1:0;if(S.push>5){S.push=0;enter(q.e)}
@@ -386,7 +421,7 @@ function advance(dx,dy,r){ // slide along whatever is in the way; returns the sh
  const ox=S.x,oy=S.y,h=feet()
  if(!block(S.x+dx,S.y,r,false,h))S.x+=dx
  if(!block(S.x,S.y+dy,r,false,h))S.y+=dy
- let x=S.x,y=S.y;if(!S.room){[x,y]=people.push(x,y,.3);if(!S.bike)[x,y]=racks.push(x,y,.3);[x,y]=coach.push(x,y,r-.02)}if(!block(x,y,r,false,h)){S.x=x;S.y=y}else{S.x=ox;S.y=oy}
+ let x=S.x,y=S.y;if(!S.room&&h<3){[x,y]=people.push(x,y,.3);if(!S.bike)[x,y]=racks.push(x,y,.3);[x,y]=coach.push(x,y,r-.02)}if(!block(x,y,r,false,h)){S.x=x;S.y=y}else{S.x=ox;S.y=oy}
  S.fl=groundAt(S.x,S.y,S.fl||0)
  return Math.hypot(S.x-ox,S.y-oy)/(Math.hypot(dx,dy)||1)
 }
@@ -508,10 +543,10 @@ function move(dt,now){
   }finally{turnWith(wrap(S.head-was),dt)}
  }else{
   if(S.charge&&game.charge(dt))return
-  const v=Math.min(16.5,top*(sprint?1.55:1)*(game?.speed||1))*Math.min(1,n)/(n||1),s=Math.sin(S.yaw),c=Math.cos(S.yaw),l=n>.05?9:12
+  const v=Math.min(16.5,top*(sprint?1.55:1)*(game?.speed||1))*Math.min(1,n)/(n||1),s=Math.sin(S.yaw),c=Math.cos(S.yaw),l=S.air?.h>.035?(n>.05?4.4:1.1):n>.05?10.5:13
   S.vx=damp(S.vx,(f*s+side*c)*v,l,dt);S.vy=damp(S.vy,(f*c-side*s)*v,l,dt)
   if(S.round){if((S.round.t-=dt)<0||n<.05||S.air)S.round=null;else{S.vx=S.round.x*2.4;S.vy=S.round.y*2.4}}
-  if(S.air?.big&&S.air.h>.5&&ahead(S.vx,S.vy))S.vx=S.vy=0
+  if(!S.room&&S.air?.h>.5&&ahead(S.vx,S.vy))S.vx=S.vy=0
   let got=1;{const m=Math.max(1,Math.ceil(Math.hypot(S.vx,S.vy)*dt/.26));for(let i=1;i<m&&got>.45;i++)got=advance(S.vx*dt/m,S.vy*dt/m,.38);if(Math.hypot(S.vx,S.vy)>.03&&got>.45)got=advance(S.vx*dt/m,S.vy*dt/m,.38)}
   // a post or a lamp straight ahead: step round it instead of standing in front of it
   if(got<.35&&n>.05&&!S.air&&!S.round){const l=Math.hypot(S.vx,S.vy);if(l>.4){const u=S.vx/l,w=S.vy/l,H=feet(),open=o=>{for(let k=0;k<1.05;k+=.2)if(block(S.x+w*o+u*k,S.y-u*o+w*k,.35,false,H))return false;return !block(S.x+w*o*.6-u*.12,S.y-u*o*.6-w*.12,.35,false,H)},o=[.35,-.35,.6,-.6,.85,-.85,1.1,-1.1,1.3,-1.3].find(open);if(o){const d=Math.hypot(o,.3);S.round={x:(w*o-u*.22)/d,y:(-u*o-w*.22)/d,t:Math.abs(o)/2.4+.05}}}}
@@ -563,7 +598,7 @@ const heading=()=>{ // where the keys or the stick point, or null
 }
 /** a low hedge, rail or bar right ahead: find the free spot behind it and the height to clear */
 function vault(){
- const a=heading();if(a==null||S.room)return null
+ const a=heading();if(a==null||S.room||S.fl>3)return null
  for(const t of [0,.22,-.22,.42,-.42]){const o=over(a+t);if(o)return o}
  return null
 }
@@ -598,7 +633,14 @@ function flying(dt){
 function headroom(x,y,z){let m=11;for(const [a,b] of [[0,0],[.3,0],[-.3,0],[0,.3],[0,-.3]]){const h=cast(fabric(),tmp3.set(x+a,z+.5,-y-b),up3,.01,11);if(h)m=Math.min(m,h.distance+.5)}return m}
 /** something solid in the way while high up in a jump */
 function ahead(vx,vy){const l=Math.hypot(vx,vy);if(l<.2)return false;const d=dir3.set(vx/l,0,-vy/l);for(const h of [.1,.7,K.H-.1])if(cast(fabric(),tmp3.set(S.x,S.gh+S.air.h+h,-S.y),d,.01,.62+l*.03))return true;return false}
+function requestJump(){
+ if(S.view===2||S.loading||S.veil||S.down||S.scan||S.fly||S.fall||S.swim||S.jack)return
+ if(S.bike||S.bus||S.drive)return msg('下车以后才能跳')
+ if(S.auto){S.auto=0;HUD()}
+ if(!S.air||S.air.down>0||S.air.v<0&&S.air.h<.28){S.leap=true;S.bufferTo=clockNow+.2}
+}
 function hopOn(dt){
+ if(clockNow>S.bufferTo)S.leap=false
  if(S.fly)return
  const K=S.keys.KeyC||S.leap,ok=!S.home&&!S.fall&&!S.swim&&!S.bike&&!S.bus&&!S.drive&&!S.jack&&!S.down&&!S.scan&&!S.auto,a=S.air
  if(a?.over){ // on the way across
@@ -610,10 +652,14 @@ function hopOn(dt){
   if(o){S.leap=false;if(moves.now)moves.stop();S.punch=null;tone(300,720,.18,.07,'triangle');avatar.rotation.y=pi-Math.atan2(o.to[0]-S.x,o.to[1]-S.y)
    if(o.wet&&yard.wet(...o.to,.25))return plunge(o.to,3,o.top)
    if(!o.wet){const d=dist([S.x,S.y],o.to);S.air={over:true,t:0,T:.36+.11*d,x0:S.x,y0:S.y,x1:o.to[0],y1:o.to[1],z0:S.fl||0,z1:o.z,z:S.fl||0,top:Math.max(.62,o.top+.2+Math.max(0,o.z-S.fl)*.5),h:0,v:3,sq:-.1};S.vx=S.vy=0;return}}
-  game?.count('jump');S.leap=false;if(moves.now)moves.stop();S.air={h:0,v:4.1,sq:-.1,down:0};tone(300,620,.14,.06,'triangle')}return}
- if(a.down>0||!ok&&a.h<=0){a.down-=dt;a.sq=.2*Math.sin(pi*clamp(a.down/.13,0,1));if(a.down<=0){if(K&&ok){game?.count('jump');a.big=false;S.leap=false;a.v=4.1;a.down=0;a.h=.001;tone(300,620,.14,.06,'triangle')}else S.air=null}return}
- if(a.big&&a.v>0&&headroom(S.x,S.y,S.gh+a.h)<tallness()+.25)a.v=0
- a.v-=12.5*dt;a.h+=a.v*dt;a.sq=clamp(-a.v*.022,-.09,.05)
+  game?.count('jump');S.leap=false;if(moves.now)moves.stop();S.air={h:0,v:4.75,sq:-.1,down:0};tone(300,620,.14,.06,'triangle')}return}
+ if(a.down>0||!ok&&a.h<=0){a.down-=dt;a.sq=.2*Math.sin(pi*clamp(a.down/.13,0,1));if(a.down<=0){if(K&&ok){game?.count('jump');a.big=false;S.leap=false;a.v=4.75;a.down=0;a.h=.001;tone(300,620,.14,.06,'triangle')}else S.air=null}return}
+ if(a.v>0){
+  const margin=S.room?hInside():headroom(S.x,S.y,S.gh+a.h)-tallness()-.13
+  if(margin<dt*a.v)a.v=Math.max(0,margin/dt)
+ }
+ function hInside(){const h=S.room;return h.R.H-.28-((S.gh-h.base)%h.R.H)-a.h-tallness()}
+ a.h+=a.v*dt-6.25*dt*dt;a.v-=12.5*dt;a.sq=clamp(-a.v*.022,-.09,.05)
  if(a.h<=0){a.h=0;a.down=.13;tone(150,70,.1,.12);fx.dust(S.x,S.y,S.gh,5,.6)}
 }
 // ---- into the water, and out again
@@ -686,7 +732,7 @@ function punch(who){
  if(S.punch){S.punch.next=who||true;return}
  S.combo=S.comboT>0?(S.combo+1)%4:0;S.comboT=.95;if(S.air?.over)return
  let dir=S.bike?S.head:S.view===1||S.auto?S.yaw:facing()
- const aimed=who||people.front(S.x,S.y,dir,2.5,1.5)||people.front(S.x,S.y,S.yaw,2.5,1.2)
+ const aimed=!S.room&&S.fl<3&&(who||people.front(S.x,S.y,dir,2.5,1.5)||people.front(S.x,S.y,S.yaw,2.5,1.2))
  if(aimed)dir=Math.atan2(aimed.x-S.x,aimed.y-S.y)
  const fp=S.view===1,run=Math.hypot(S.vx,S.vy)>4&&!S.bike&&!fp,kind=S.bike?'jab':run?'fly':fp?['jab','hook','jab','upper'][S.combo]:['jab','hook','kick','upper'][S.combo],[T,at]=BLOWS[kind]
  if(run)S.combo=3
@@ -699,7 +745,7 @@ function strike(dt){
  if(!S.bike&&!S.auto){const s=Math.sin(p.dir),c=Math.cos(p.dir);if(p.kind==='fly'&&p.t<.34&&!p.landed)advance(s*(p.run+1.5)*dt,c*(p.run+1.5)*dt,.3);else if(p.who&&p.t<p.at&&dist([p.who.x,p.who.y],[S.x,S.y])>1.02)advance(s*4*dt,c*4*dt,.3)}
  if(!S.bike&&!S.auto)avatar.rotation.y+=wrap(pi-p.dir-avatar.rotation.y)*(1-Math.exp(-26*dt))
  if(!p.done&&p.t>p.at){
-  p.done=true;const s=Math.sin(p.dir),c=Math.cos(p.dir),n=people.front(S.x,S.y,p.dir,S.bike?2.1:1.75,1.05)
+  p.done=true;const s=Math.sin(p.dir),c=Math.cos(p.dir),n=!S.room&&S.fl<3&&people.front(S.x,S.y,p.dir,S.bike?2.1:1.75,1.05)
   if(n){if(p.kind==='fly'){p.landed=true;S.landT=.85;S.vx*=.2;S.vy*=.2}
    const law=n.kind==='guard'||n.role==='law',big=p.kind==='upper'||p.kind==='fly',down=S.bike?(people.knock(n,s,c,1.1),true):big?(people.knock(n,s,c,p.kind==='fly'?1.8:1.3,'hit',p.kind==='upper'?1.6:.3),true):people.hurt(n,s,c,p.kind==='kick'?'body':p.kind,p.kind==='kick'?1.3:1)
    birds.startle(S.x,S.y,12);S.shake=down?.75:.42;S.hold=down?.085:.05;if(down)S.slow=.22;thud(down?1.25:p.kind==='jab'?.85:1.05);if(down)sub(120,42,.22,.5);noise(.06,.16,2200,500);people.scare(S.x,S.y,down?11:8);town.heat(law?.9:down?.5:.25)
@@ -855,7 +901,7 @@ function arm(){
  if(S.jack||S.down)return
  if(S.bike||S.bus||S.drive)return msg(S.bus||S.drive?'车上不能用火箭筒 · 先下车':'骑车时腾不出手 · 先下车')
  if(S.fly)return msg('飞行时腾不出手 · 落地后再扛火箭筒')
- S.armed=!S.armed;if(S.armed){S.auto=0;S.punch=null;if(S.view===2)look(S.back||0);msg(mobile?'火箭筒已扛上 · 拖动瞄准，点画面或发射键开炮':'火箭筒已扛上 · 按住拖动瞄准，单击、J 或空格开炮')}else msg('火箭筒已收起')
+ S.armed=!S.armed;if(S.armed){S.auto=0;S.punch=null;if(S.view===2)look(S.back||0);msg(mobile?'火箭筒已扛上 · 拖动瞄准，点画面或发射键开炮':'火箭筒已扛上 · 按住拖动瞄准，单击或 J 开炮')}else msg('火箭筒已收起')
  tone(240,520,.09,.08,'triangle');$('aim').hidden=!S.armed;HUD()
 }
 const seen3=new T.Vector3(),dir3=new T.Vector3(),raycast=new T.Raycaster()
@@ -1015,9 +1061,9 @@ function tick(t,dt){
  const live=!S.popup&&!S.loading;S.hold=Math.max(0,(S.hold||0)-dt);S.slow=Math.max(0,(S.slow||0)-dt);const step=S.hold?dt*.12:S.slow?dt*.42:dt
  if(S.wave>0)S.wave-=dt
  {const far=C.bird>.8;for(const b of coach.list)b.dyn.on=b!==S.bus&&b!==S.drive&&!(b.off_&&!b.live)
-  if(live){coach.update(step,Object.assign(busWay,{x:S.fly?.z>2.4?9e4:S.x,y:S.y,far,auto:!!S.auto,riding:S.bus,driving:S.drive,slide:wheel.slide,flame:(b,k,old)=>rk.flame(b.x+Math.sin(b.h)*b.L*.3,(b.car?.9:1)+b.z+outdoors(b.x,b.y),-(b.y+Math.cos(b.h)*b.L*.3),k,old),burst:b=>{blast(b.x,outdoors(b.x,b.y)+.7,-b.y,wallBy(b.x,.9,-b.y),b.car?1.05:1.2)},land:(b,v)=>{const k=clamp(1-b.d/40,0,1)*clamp(v/8,0,1);if(k>.05){sub(90,34,.24,.8*k);noise(.2,.2*k,1500,240);rk.sparks(b.x,.3,-b.y,10*k|0)}},cruise:PACE.bus[S.gear.bus][1],people:people.list,racks:racks.list,gates:gate.list}));town.update(step);busting(dt);if(S.hp<100&&!S.down&&clockNow-(S.hurtAt||-9)>6)S.hp=Math.min(100,S.hp+11*dt);splash();hum()}
+  if(live){coach.update(step,Object.assign(busWay,{full:S.cine||fine?.mode==="fine"||S.view===2,x:S.fly?.z>2.4?9e4:S.x,y:S.y,far,auto:!!S.auto,riding:S.bus,driving:S.drive,slide:wheel.slide,flame:(b,k,old)=>rk.flame(b.x+Math.sin(b.h)*b.L*.3,(b.car?.9:1)+b.z+outdoors(b.x,b.y),-(b.y+Math.cos(b.h)*b.L*.3),k,old),burst:b=>{blast(b.x,outdoors(b.x,b.y)+.7,-b.y,wallBy(b.x,.9,-b.y),b.car?1.05:1.2)},land:(b,v)=>{const k=clamp(1-b.d/40,0,1)*clamp(v/8,0,1);if(k>.05){sub(90,34,.24,.8*k);noise(.2,.2*k,1500,240);rk.sparks(b.x,.3,-b.y,10*k|0)}},cruise:PACE.bus[S.gear.bus][1],people:people.list,racks:racks.list,gates:gate.list}));town.update(step);busting(dt);if(S.hp<100&&!S.down&&clockNow-(S.hurtAt||-9)>6)S.hp=Math.min(100,S.hp+11*dt);splash();hum()}
   wheel.night(coach.list,weather.amount.lamps||0)}
- if(live){scanning(dt);if(!S.room&&!S.bus&&!S.drive&&!S.jack&&!S.fall&&!S.swim&&!S.air?.over&&!S.auto&&!S.fly){const [x,y]=coach.push(S.x,S.y,.34);if((x!==S.x||y!==S.y)&&!block(x,y,.3,false,feet())){S.x=x;S.y=y}}if(S.scan&&!S.scan.said)S.v=S.vx=S.vy=0;else if(!S.veil)still(()=>move(step,t));strike(step);still(doorway)}
+ if(live){scanning(dt);if(!S.room&&S.fl<3&&!S.bus&&!S.drive&&!S.jack&&!S.fall&&!S.swim&&!S.air?.over&&!S.auto&&!S.fly){const [x,y]=coach.push(S.x,S.y,.34);if((x!==S.x||y!==S.y)&&!block(x,y,.3,false,feet())){S.x=x;S.y=y}}if(S.scan&&!S.scan.said)S.v=S.vx=S.vy=0;else if(!S.veil)still(()=>move(step,t));strike(step);still(doorway)}
  const P=S.view===1,A=S.view===2
  S.fl=groundAt(S.x,S.y,S.fl||0);S.gh=damp(S.gh,S.fl,S.fl>S.gh+.02||S.fl<S.gh-.02?13:16,dt)
  // springs: about half a second between first and third person, a little longer up to the bird's-eye view
@@ -1036,11 +1082,11 @@ function tick(t,dt){
  birds.update(step,t,{x:fx_,y:fy_,far:high});fx.update(step);rk.update(step);racks.update(step,{x:fx_,y:fy_,far:high})
  rolls.update(step,{x:fx_,y:fy_,far:high});wreck.update(x,y,camera);felled.update(step);if(live)still(()=>{hopOn(step);emoting(step)})
  {const e=gate.update(step,{x:up?fx_:S.fly?9e4:x,y:fy_,live:live&&!S.bus&&!S.drive&&(!up||trk),bike:S.bike,speed:S.v,auto:!!S.auto,meters:S.meters,far:high,out:outward});if(e==='out'){tone(1320,1330,.1,.06);msg('出校免刷 · 闸机已打开')}else if(e==='auto'){tone(1320,1330,.1,.06);msg('自动刷脸 · 已放行')}}
- if(live)people.update(step,{x:up?fx_:S.fly?.z>2.2?9e4:x,y:fy_,buses:coach.list,drive:S.drive,own:S.own,foot:!S.drive&&!S.bus&&!S.fall&&!S.swim&&!S.fly&&!S.scan&&!S.down&&!S.room&&(!up||trk),gone:!!(S.fly||S.room||S.swim||S.bus||up&&!trk),pace:4.7+.32*town.law.stars,hit,seize:town.seize,thump:(n,k)=>{const v=k*clamp(1-n.d/26,0,1);if(v>.04){sub(105,40,.14,.55*v);noise(.07,.14*v,900,200);if(n.d<20&&S.view!==1||n.d<8)fx.dust(n.x,n.y,outdoors(n.x,n.y)+.05,2,.45)}},armed:S.armed,waiting:!!S.ask?.gate,hush:!!S.down,yaw:S.bike||S.auto||S.bus||S.drive?S.head:facing(),speed:S.v,bike:S.bike&&!S.fall,auto:!!S.auto,far:high})
+ if(live)people.update(step,{x:up?fx_:S.fly?.z>2.2?9e4:x,y:fy_,buses:coach.list,drive:S.drive,own:S.own,foot:S.fl<3&&!S.drive&&!S.bus&&!S.fall&&!S.swim&&!S.fly&&!S.scan&&!S.down&&!S.room&&(!up||trk),gone:!!(S.fl>=3||S.fly||S.room||S.swim||S.bus||up&&!trk),pace:4.7+.32*town.law.stars,hit,seize:town.seize,thump:(n,k)=>{const v=k*clamp(1-n.d/26,0,1);if(v>.04){sub(105,40,.14,.55*v);noise(.07,.14*v,900,200);if(n.d<20&&S.view!==1||n.d<8)fx.dust(n.x,n.y,outdoors(n.x,n.y)+.05,2,.45)}},armed:S.armed,waiting:!!S.ask?.gate,hush:!!S.down,yaw:S.bike||S.auto||S.bus||S.drive?S.head:facing(),speed:S.v,bike:S.bike&&!S.fall,auto:!!S.auto,far:high})
  if(live)town.place(step)
  // In third person the camera keeps one place behind the frog: no shaking, leaning, zooming or side steps. Only a real wall brings it closer;
  // trunks, posts, columns and leaves in between are thinned out in the shader instead.
- const cx=x+C.ox,cy=y+C.oy,head=lerp(C.eye=damp(C.eye??K.cam,K.cam,7,dt),Math.max(1.3,K.cam+.08),C.ride)*lerp(1,lerp(.33,1,third),C.low)+C.gh+(S.air?.h||0)*(1-third)+(C.up=damp(C.up||0,S.air?.big?S.air.h*.72:0,7,dt))*third+(S.lift_||0)*(1-third)+C.coach*lerp(.4,.75,third)-(S.swim?.55*(1-third):0),rise=.193-clamp(C.pitch,-.65,.37)*.97+.15*C.wheel,full=(5.36+1.1*C.ride+2.9*C.coach-(S.drive?.car?.7:0)*C.wheel)*C.zoom
+ const cx=x+C.ox,cy=y+C.oy,head=lerp(C.eye=damp(C.eye??K.cam,K.cam,7,dt),Math.max(1.3,K.cam+.08),C.ride)*lerp(1,lerp(.33,1,third),C.low)+C.gh+(S.air?.h||0)*(1-third)+(C.up=damp(C.up||0,S.air?.big?S.air.h*.72:(S.air?.h||0)*.38,7,dt))*third+(S.lift_||0)*(1-third)+C.coach*lerp(.4,.75,third)-(S.swim?.55*(1-third):0),rise=.193-clamp(C.pitch,-.65,.37)*.97+.15*C.wheel,full=(5.36+1.1*C.ride+2.9*C.coach-(S.drive?.car?.7:0)*C.wheel)*C.zoom
  const free=S.room?indoorArm(cx,cy,s,c,head,rise,full):outdoorArm(cx,cy,s,c,head,rise,full)
  C.free=Math.min(free,damp(C.free??free,free,4.35,dt))
  // under a roof (the long gallery, arcades, canopies) the lens stays below the ceiling instead of sticking in it
@@ -1073,7 +1119,7 @@ function tick(t,dt){
  lake.tick(dt,{y:up?air.eye[1]:S.y,bird:up?air.eye[2]>70:C.bird>.02||S.fly?.z>24,climate:weather.now,fog:sky,fps})
  leader.update(dt,{x,y,z:S.fl||0,room:S.room||S.view===1&&S.armed,home:S.home||S.loading})
  visible();counter++;fpst+=dt
- if(t-timer>.24){timer=t;HUD();mini();stream();inOrder(fabric(),camera.position.x,camera.position.z,camera.position.y,Math.tan(camera.fov*.00873)*(fine?.mode==="fine"?(mobile?2.4:1.37):mobile?3:S.fine?.low?2.28:1.90),S.view===2||C.bird>.02||S.fly?.z>24||S.open||S.cine?Infinity:mobile?285:S.fine?.low?340:fine?.mode==="fine"?820:495)}
+ if(t-timer>.24){timer=t;HUD();mini();stream();inOrder(fabric(),camera.position.x,camera.position.z,camera.position.y,Math.tan(camera.fov*.00873)*(fine?.mode==="fine"?(mobile?2.4:1.37):mobile?3.5:S.fine?.low?3.26:2.24),S.view===2||C.bird>.02||S.fly?.z>24||S.open||S.cine?Infinity:mobile?263:S.fine?.low?302:fine?.mode==="fine"?820:450)}
  batchDistant(fabric(),camera,!S.open&&!S.cine&&S.view!==2&&C.bird<.002&&!S.fly&&fine?.mode!=="fine")
 }
 /** Sweep the optical centre and four near-plane corners against the actual triangles.
@@ -1136,7 +1182,7 @@ function Engine(){
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
   ambient=new T.HemisphereLight(0xfffaff,0xdac5ab,1.72);scene.add(ambient);lampLight=new T.DirectionalLight(0xfffaf2,1.15);lampLight.position.set(.25,1,.4);lampLight.visible=false;scene.add(lampLight)
   light=new T.DirectionalLight(0xfff4e0,2.25);target=light.target;scene.add(light,target)
-  let sz=mobile?1024:Math.min(3072,s.gl.capabilities.maxTextureSize);light.shadow.mapSize.set(sz,sz)
+  let sz=mobile?1024:Math.min(2048,s.gl.capabilities.maxTextureSize);light.shadow.mapSize.set(sz,sz)
   let extent=mobile?22:40;Object.assign(light.shadow.camera,{left:-extent,right:extent,bottom:-extent,top:extent,near:3,far:470});light.shadow.camera.updateProjectionMatrix()
   light.shadow.normalBias=.032;light.shadow.bias=-.000143;scene.add(group);group.add(horizon());group.visible=false
   let prev=performance.now(),n=0;fine=tuner({mobile,screen:SHARP,apply:q=>{S.fine=q;s.setDpr(q.out);if(dark){dark.scale=q.scale;dark.ink=mobile||q.low?0:.74}}})
@@ -1184,26 +1230,27 @@ const lines={
 }
 const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+lines[k]+'"/></svg>'
 document.querySelectorAll('i[data-icon]').forEach(i=>i.outerHTML=icon(i.dataset.icon))
-const shots='Gate Lake Library Jianfa Zhongshan Link Gallery Chengyi North Stadium Myriad Westyard CanteenC Pool Sport Guangqian Jiageng Jicheng Jiyi Cunmu LibraryC Glass GymC Theatre Teaching East SportsGate Yueming Jiyou Wanda CyStop'.split(' ')
+const shots='Gate Lake Library Jianfa Zhongshan Link Gallery Chengyi North Stadium Myriad Westyard CanteenC Pool Sport Guangqian Jiageng Jicheng Jiyi Cunmu LibraryC Glass GymC Theatre Teaching East SportsGate Yueming Jiyou Wanda CyStop LvZhenwan ZhuangHan'.split(' ')
 function nearest(x,y){
  const list=views.map((v,i)=>Math.min(dist([x,y],v.slice(2,4)),dist([x,y],v.slice(4,6))*1.22+15))
  return list.indexOf(Math.min(...list))
 }
 function HUD(){
  S.near=nearest(S.x,S.y)
- $('floorLift').hidden=!S.room?.R.tower
+ $('floorLift').hidden=!S.room||!S.room.R.tower&&!linksFrom(S.room).length
+ updateHud(S,town?.law)
  $('location').textContent=S.room?S.room.R.full+(S.room.n>1?' · '+(houses.storey(S.room,S.fl)+(S.room.R.num||(S.room.R.up?2:1)))+' 楼':''):views[S.near][0]+(dist([S.x,S.y],views[S.near].slice(2,4))>155?'附近':'')
  document.body.classList.toggle('air',S.view===2);cabin(S.view===2)
  document.querySelectorAll('[data-view]').forEach(b=>{const on=+b.dataset.view===S.view;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)})
  {const g=leader?.S;$('lead').hidden=!g?.on;if(g?.on)$('leadText').textContent=g.name+' · '+(leader.way?g.left+' 米':'找路中')}
  $('auto').hidden=!S.auto;$('tour').hidden=!!S.auto
  $('meter').textContent=(S.meters/1000).toFixed(2)+' / '+KM+' km'
- const m=mode(),g=S.gear[m],[name,v]=PACE[m][g];$('pace').textContent=name;$('kmh').textContent=(v*3.6).toFixed(v<2.5?1:0)+' km/h'
- $('dots').innerHTML=PACE[m].map((q,i)=>'<button data-gear="'+i+'" class="'+(i<=g?'on':'')+'" aria-label="'+q[0]+'"></button>').join('')
- ask();$('bike').classList.toggle('on',S.bike||!!S.bus||!!S.drive);$('bike').classList.toggle('dim',!S.bike&&!S.bus&&!S.drive&&!S.ask?.bike);$('rocket').classList.toggle('on',S.armed);$('punchText').textContent=S.armed?'发射':'出拳';$('bikeText').textContent=S.bike||S.bus||S.drive?'下车':'骑车';$('bell').hidden=!S.bike&&!S.bus&&!S.drive;$('bell').querySelector('span').textContent=S.drive?'喇叭':'响铃';$('rocket').hidden=S.bike||!!S.bus||!!S.drive;$('punch').hidden=!!S.bus||!!S.drive;$('brake').hidden=!S.drive;$('jump').hidden=$('emote').hidden=!!S.drive;$('bomb').hidden=!!S.bus||!!S.room;wanted()
- const foe=!S.auto&&people?.front(S.x,S.y,S.view===1?S.yaw:facing(),2.6,1.3);$('punch').classList.toggle('call',!!foe&&!S.armed)
+ const m=mode(),g=S.gear[m],[name,v]=PACE[m][g];$('pace').textContent=name;$('kmh').title='当前档位上限 '+(v*3.6).toFixed(1)+' km/h'
+ if($('dots').dataset.gearKey!==m+g){$('dots').dataset.gearKey=m+g;$('dots').innerHTML=PACE[m].map((q,i)=>'<button data-gear="'+i+'" class="'+(i<=g?'on':'')+'" aria-label="'+q[0]+'"></button>').join('')}
+ ask();$('bike').classList.toggle('on',S.bike||!!S.bus||!!S.drive);$('bike').classList.toggle('dim',!S.bike&&!S.bus&&!S.drive&&!S.ask?.bike);$('rocket').classList.toggle('on',S.armed);$('punchText').textContent=S.armed?'发射':'出拳';$('bikeText').textContent=S.bike||S.bus||S.drive?'下车':'骑车';$('bell').hidden=!S.bike&&!S.bus&&!S.drive;$('bell').querySelector('span').textContent=S.drive?'喇叭':'响铃';$('rocket').hidden=S.bike||!!S.bus||!!S.drive;$('punch').hidden=!!S.bus||!!S.drive;$('brake').hidden=!S.drive;$('jump').hidden=!!(S.drive||S.bus||S.bike||S.fly);$('emote').hidden=!!S.drive;$('bomb').hidden=!!S.bus||!!S.room;wanted()
+ const foe=!S.room&&S.fl<3&&!S.auto&&people?.front(S.x,S.y,S.view===1?S.yaw:facing(),2.6,1.3);$('punch').classList.toggle('call',!!foe&&!S.armed)
  $('perf').hidden=!S.stats
- $('perf').textContent=fps.toFixed(1)+' FPS\n'+S.calls+' draws\n'+(S.tris||0).toLocaleString()+' tris'
+ if(S.stats)$('perf').textContent=fps.toFixed(1)+' FPS\n'+S.calls+' draws\n'+(S.tris||0).toLocaleString()+' tris'
 }
 const KM=(path.length/1000).toFixed(2);document.querySelectorAll('.km').forEach(q=>q.textContent=KM)
 let starred=''
@@ -1218,6 +1265,9 @@ let asked=''
 function ask(){ // what can be done right here
  const free=!S.home&&!S.popup&&!S.loading&&!S.fall&&!S.swim&&!S.scan&&!S.auto&&!S.fly&&(S.view!==2||trailed()),h=free&&!S.drive&&gate?.near(S.x,S.y,S.bike),b=free&&!S.drive&&!S.bike&&!S.armed&&!S.bus&&racks?.nearest(S.x,S.y),foot=free&&!S.drive&&!S.bike&&!S.bus&&!S.armed&&coach,grille=free&&!S.drive&&!S.bike&&!S.bus&&!S.armed&&rolls?.near(S.x,S.y,S.fl||0),door=free&&S.view!==2&&!S.drive&&!S.bike&&!S.bus&&!S.armed&&houses?.near(S.x,S.y,S.fl||0)
  if(S.room){S.ask=null;if(asked){asked='';$('ask').hidden=true}return}
+ const link=foot&&bridgeNear(2.3)
+ if(link){S.ask={link};const label=link.name+' · 进入二楼';if(asked!==label){asked=label;$('ask').innerHTML='<button class="chip" data-act="door">'+label+' <kbd>E</kbd></button>';$('ask').hidden=false}return}
+ if(S.fl>=3&&!door){S.ask=null;asked="";$("ask").hidden=true;return}
  const near=foot&&coach.beside(S.x,S.y),way=foot&&!near&&coach.hailing(S.x,S.y),q=foot&&!near&&!way&&coach.stopAt(S.x,S.y),due=way&&way.hail>0||q&&coach.list.some(o=>o.called===q)
  S.ask=S.bus&&free?{bus:S.bus.off?'不下了':'下车'}:h&&h.shut&&h.outside&&!S.bus?{gate:h}:grille?{grille}:door?{door:door.e}:near?{bus:'上车'}:b||way&&!due||q&&!due?{...(b?{bike:b}:{}),...(due?{}:way?{bus:'招手停车'}:q?{bus:'叫小白公交'}:{})}:null
  const chip=(a,k,i,s)=>'<button class="chip" data-act="'+a+'">'+icon(i)+'<span>'+s+'</span><kbd>'+k+'</kbd></button>'
@@ -1226,7 +1276,7 @@ function ask(){ // what can be done right here
  const html=steal+hi+(!S.ask?'':S.ask.gate?chip('face','E','face','刷脸')+chip('card','Q','card','刷卡'):S.ask.door?chip('door','E','door','进楼 · '+S.ask.door.name.replace(/^集美大学(?=.{3})|^诚毅学院(?=.{3})/,'')):S.ask.grille?chip('grille','E','gate',S.ask.grille.to?'拉下铁门':'拉开铁门'):(S.ask.bus?chip('bus','T','bus',S.ask.bus+(S.bus&&!S.bus.off?' · 下一站 '+(S.bus.wait>0&&dist([S.bus.x,S.bus.y],[S.bus.next.x,S.bus.next.y])<8?coach.after(S.bus.next):S.bus.next).name:'')):'')+(S.ask.bike?chip('bike','F','bike',S.ask.bike===S.own?'骑回这辆':'骑这辆单车'):''))
  if(html!==asked){asked=html;$('ask').innerHTML=html;$('ask').hidden=!html}
 }
-function reset(){S.keys={};S.joy=[0,0];S.rise=0;remote?.reset();$('knob').style.transform=''}
+function reset(){S.leap=false;S.bufferTo=0;S.keys={};S.joy=[0,0];S.rise=0;remote?.reset();$('knob').style.transform=''}
 function close(){S.popup='';$('scrim').hidden=true;$('content').innerHTML='';reset()}
 function panel(k,title,html){
  $('toast').hidden=true;S.popup=k;reset();$('panel').className=k;$('title').textContent=title;$('content').innerHTML=html;$('scrim').hidden=false
@@ -1268,7 +1318,7 @@ function tabs(){
  const h=$('hour');h.classList.toggle('on',W.night);h.setAttribute('aria-checked',W.night);$('skyText').textContent=[SEASON.find(q=>q[0]===W.season)[1],WEATHER.find(q=>q[0]===W.weather)[1],W.night?'夜晚':'白天'].join(' · ')
 }
 function help(){
- panel('help','漫游指南','<div class="copy"><div class="quality"><b>画质</b>'+[['auto','自适应'],['fine','高清'],['quick','流畅']].map(([k,n])=>'<button data-quality="'+k+'" aria-pressed="'+(fine?.mode===k)+'">'+n+'</button>').join('')+'</div>'+[['移动 / 临时冲刺','W A S D / 按住 Shift'],['调节速度（五档）','1 – 5，或 − / +'],['过校门闸机','E 刷脸 / Q 刷卡'],['骑路边的单车 / 下车','F（走到车旁）'],['坐小白公交 / 下车','T（停车点叫车，路边招手）'],['响铃或按喇叭，请前面的人让开','R（骑车或坐车时）'],['打架','J 或空格连按：直拳、勾拳、正踢、上勾拳；跑动中是飞踢'],['扔炸弹','Z：点一下近抛，按住看抛物线再松手，三秒后爆炸'],['抢小白 / 抢单车','Y（靠近小白公交或骑车的人，把人拉下来）'],['开小白','W 油门、S 刹车倒车、A D 转向、空格手刹漂移、R 喇叭、F 下车'],['甩掉保安','星星亮起就会被追，跑远躲一会儿就灭'],['保安掏枪了','停手站住就不会开枪；要跑就躲到楼、车、树后面，血量见底会倒地重来'],['扛起 / 收起火箭筒','G，单击、J 或空格开炮，每栋楼都能炸，回首页再进来就复原'],['上下跳 / 跳过矮栏和绿篱','C（按住连续跳）/ 朝着它走时按 C'],['下水 / 上岸','走进水里就下水，松手会自己游回岸边'],['做动作','H，再按 1 – 8；6、7 直接做当前形象的专属动作'],['换形象','O，奶蛙、哪吒、敖丙、灭霸、牛来、奶龙随时切换'],['形象技能','X，每个形象一个：弹跳、风火轮、冰封、响指、冲撞、笑声'],['校园活动','K：每日任务、闯关、集章册、商店和背包'],['拍照模式','L：滤镜、焦段、明信片，空格按快门'],['跟人打招呼','I（走到人旁边）'],['隐藏 / 显示界面','U'],['一直飞','动作里选“中国人能飞”：W A S D 飞，空格上升、C 下降，H 落地'],['进楼 / 出楼','走到门口就进，走出门就出（或按 E）'],['拉开 / 放下教学楼铁门','E（走到门前）'],['看向四周 / 调整距离','按住拖动 / 滚轮'],['第一、三人称 / 无人机航拍','V / B'],['无人机：前后左右 / 升降 / 转向',mobile?'右摇杆 / 左摇杆上下 / 左摇杆左右':'W A S D / 空格、C 或 ↑ ↓ / Q、E 或 ← →'],['无人机：转镜头 / 变焦',mobile?'拖动画面 / 双指':'拖动画面 / 滚轮'],['无人机：挡位 / 返航 / 降落',mobile?'顶部和左侧按钮':'1 2 3 / H / G'],['无人机：跟拍 / 短片 / 拍照 / 录像',mobile?'左侧和右侧按钮':'T / K / L / R'],['校园地图 / 关闭浮窗','M / Esc'],['让纸飞机带路','地图左下角选“纸飞机带路”，再点地标'],['换季节、天气、昼夜',mobile?'点右上角的天气标签':'右上角的标签'],['地标资料','点击地标或左上地名'],['音效开关 / 显示性能','N / P']].map(([a,b])=>'<div class="row"><span>'+a+'</span><b>'+b+'</b></div>').join('')+'<p>骑车时 W 加速、S 刹车、A D 转向，骑快了撞到人、树、楼或没开的闸机会摔倒。单车只能从路边的停车点骑（地图上的蓝点），操场和球场不能骑进去。小白公交绕两个校区跑一圈，在停车点按 T 叫车，车停稳后再按 T 上车，坐在车上可以用 −/+ 调车速，随时能下。进校要刷脸或刷卡，出校自动放行。滚轮一直拉近会自然进入第一人称。手机用左下摇杆移动，右侧按钮调速、骑车、出拳和开火，空白处滑动转向，双指缩放。自动导览时使用方向键或摇杆可接管。</p><small>主要楼名题字按实景照片和视频描摹，其余名牌用同一款行楷补出。走到楼门口就能进去：部分场馆的内部参考了实景，其余按常见布局推测。颜色、铺装和夜景灯光参照实景照片，照片里看不到的地方按同类建筑推断。地理数据 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap 贡献者</a>。</small></div>')
+ panel('help','漫游指南','<div class="copy"><div class="quality"><b>画质</b>'+[['auto','自适应'],['fine','高清'],['quick','流畅']].map(([k,n])=>'<button data-quality="'+k+'" aria-pressed="'+(fine?.mode===k)+'">'+n+'</button>').join('')+'</div>'+[['移动 / 临时冲刺','W A S D / 按住 Shift'],['调节速度（五档）','1 – 5，或 − / +'],['过校门闸机','E 刷脸 / Q 刷卡'],['骑路边的单车 / 下车','F（走到车旁）'],['坐小白公交 / 下车','T（停车点叫车，路边招手）'],['响铃或按喇叭，请前面的人让开','R（骑车或坐车时）'],['打架','J 连按：直拳、勾拳、正踢、上勾拳；跑动中是飞踢'],['扔炸弹','Z：点一下近抛，按住看抛物线再松手，三秒后爆炸'],['抢小白 / 抢单车','Y（靠近小白公交或骑车的人，把人拉下来）'],['开小白','W 油门、S 刹车倒车、A D 转向、空格手刹漂移、R 喇叭、F 下车'],['甩掉保安','星星亮起就会被追，跑远躲一会儿就灭'],['保安掏枪了','停手站住就不会开枪；要跑就躲到楼、车、树后面，血量见底会倒地重来'],['扛起 / 收起火箭筒','G，单击或 J 开炮，每栋楼都能炸，回首页再进来就复原'],['走跳 / 助跑跳 / 翻越矮栏','方向键或 WASD + 空格，按住 C 连跳'],['下水 / 上岸','走进水里就下水，松手会自己游回岸边'],['做动作','H，再按 1 – 8；6、7 直接做当前形象的专属动作'],['换形象','O，奶蛙、哪吒、敖丙、灭霸、牛来、奶龙随时切换'],['形象技能','X，每个形象一个：弹跳、风火轮、冰封、响指、冲撞、笑声'],['校园活动','K：每日任务、闯关、集章册、商店和背包'],['拍照模式','L：滤镜、焦段、明信片，空格按快门'],['跟人打招呼','I（走到人旁边）'],['隐藏 / 显示界面','U'],['一直飞','动作里选“中国人能飞”：W A S D 飞，空格上升、C 下降，H 落地'],['进楼 / 出楼','走到门口就进，走出门就出（或按 E）'],['二楼连廊','吕振万楼、尚大楼、庄汉水楼内点「楼层直达」，选目的地后沿连廊走'],['拉开 / 放下教学楼铁门','E（走到门前）'],['看向四周 / 调整距离','按住拖动 / 滚轮'],['第一、三人称 / 无人机航拍','V / B'],['无人机：前后左右 / 升降 / 转向',mobile?'右摇杆 / 左摇杆上下 / 左摇杆左右':'W A S D / 空格、C 或 ↑ ↓ / Q、E 或 ← →'],['无人机：转镜头 / 变焦',mobile?'拖动画面 / 双指':'拖动画面 / 滚轮'],['无人机：挡位 / 返航 / 降落',mobile?'顶部和左侧按钮':'1 2 3 / H / G'],['无人机：跟拍 / 短片 / 拍照 / 录像',mobile?'左侧和右侧按钮':'T / K / L / R'],['校园地图 / 关闭浮窗','M / Esc'],['让纸飞机带路','地图左下角选“纸飞机带路”，再点地标'],['换季节、天气、昼夜',mobile?'点右上角的天气标签':'右上角的标签'],['地标资料','点击地标或左上地名'],['音效开关 / 显示性能','N / P']].map(([a,b])=>'<div class="row"><span>'+a+'</span><b>'+b+'</b></div>').join('')+'<p>骑车时 W 加速、S 刹车、A D 转向，骑快了撞到人、树、楼或没开的闸机会摔倒。单车只能从路边的停车点骑（地图上的蓝点），操场和球场不能骑进去。小白公交绕两个校区跑一圈，在停车点按 T 叫车，车停稳后再按 T 上车，坐在车上可以用 −/+ 调车速，随时能下。进校要刷脸或刷卡，出校自动放行。滚轮一直拉近会自然进入第一人称。手机用左下摇杆移动，右侧按钮调速、骑车、出拳和开火，空白处滑动转向，双指缩放。自动导览时使用方向键或摇杆可接管。</p><small>主要楼名题字按实景照片和视频描摹，其余名牌用同一款行楷补出。走到楼门口就能进去：部分场馆的内部参考了实景，其余按常见布局推测。颜色、铺装和夜景灯光参照实景照片，照片里看不到的地方按同类建筑推断。地理数据 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap 贡献者</a>。</small></div>')
 }
 function photos(){
  panel('shots','取景机位','<div class="shots">'+shots.map((f,i)=>'<button data-to="'+i+'"><img src="'+pic(f)+'" alt=""><span>'+views[i][0]+'</span></button>').join('')+'</div><div class="mapfoot">点一张图，直接去那个取景点。</div>')
@@ -1312,12 +1362,17 @@ function drawMap(canvas,x,y,s,full=false){
  for(const [,a,b] of data.racks){const u=X(a),v=Y(b);if(u<-9||v<-9||u>w+9||v>h+9)continue;if(full&&s<.5)dot(u,v,2.4,'#2c7fa0');else{dot(u,v,7,'#fff');dot(u,v,5.6,'#2c7fa0');g.fillStyle='#fff';g.font='bold 8px sans-serif';g.textAlign='center';g.fillText('P',u,v+3)}}
  for(const [,,a,b] of data.bus.stops){const u=X(a),v=Y(b);if(u<-9||v<-9||u>w+9||v>h+9)continue;const k=full&&s<.5?3:5.5;g.fillStyle='#fff';g.fillRect(u-k-1.2,v-k-1.2,2*k+2.4,2*k+2.4);g.fillStyle='#3f8f79';g.fillRect(u-k,v-k,2*k,2*k);if(k>5){g.fillStyle='#fff';g.font='bold 8px sans-serif';g.textAlign='center';g.fillText('停',u,v+3)}}
  if(coach&&!S.home)for(const b of coach.list){if(b.off_&&!b.live)continue;const u=X(b.x),v=Y(b.y);if(u<-9||v<-9||u>w+9||v>h+9)continue;g.save();g.translate(u,v);g.rotate(b.h);g.fillStyle=b.live?(clockNow*3%1<.5?'#ff6a55':'#5a8bff'):b.dead?'#5b5550':b.car?'#f3d9a8':'#fff';g.strokeStyle=b.live?'#fff':b.car?'#8a6a2f':'#2f6f58';g.lineWidth=2;g.beginPath();b.car?g.roundRect(-3.4,-5.4,6.8,10.8,3):g.roundRect(-4,-7,8,14,3);g.fill();g.stroke();g.restore()}
+ if(!full&&town?.law.stars){
+  for(const n of people.list)if((n.kind==='guard'||n.role==='law')&&n.outer.visible&&n.hp>0){
+   const u=X(n.x),v=Y(n.y);dot(u,v,7,'#2b1b28');dot(u,v,5,Math.floor(clockNow*3)%2?'#ff6058':'#64b6ff')
+  }
+ }
  if(full){
   mapState.pins=[]
   g.fillStyle='#405e5c';g.textAlign='center';g.font='bold 12px sans-serif'
   g.fillText('N',24,28);g.beginPath();g.moveTo(24,33);g.lineTo(19,51);g.lineTo(24,47);g.lineTo(29,51);g.fill()
   // name tags: one column on each side of the route, pushed apart until none covers another
-  const LEFT=[1,2,3,5,6,7,8,9,13,14,15,20,21,22,29],row=(h-8)/Math.max(LEFT.length,views.length-LEFT.length),small=w<450||row<28,H=Math.min(small?21:26,Math.floor(row)-2),gap=Math.min(3,row-H),tags=views.map((v,i)=>{const a=X(v[2]),b=Y(v[3]);return {v,i,a,b,left:LEFT.includes(i),t:b-H/2+(i===8?-6:0)}})
+  const LEFT=[1,2,3,5,6,7,8,9,13,14,15,20,21,22,29,31,32],row=(h-8)/Math.max(LEFT.length,views.length-LEFT.length),small=w<450||row<28,H=Math.min(small?21:26,Math.floor(row)-2),gap=Math.min(3,row-H),tags=views.map((v,i)=>{const a=X(v[2]),b=Y(v[3]);return {v,i,a,b,left:LEFT.includes(i),t:b-H/2+(i===8?-6:0)}})
   for(const left of [true,false]){
    const l=tags.filter(q=>q.left===left).sort((p,q)=>p.t-q.t)
    for(let n=0;n<90;n++){let moved=0;for(let k=1;k<l.length;k++){const d=l[k-1].t+H+gap-l[k].t;if(d>.05){l[k-1].t-=d/2;l[k].t+=d/2;moved=1}}if(!moved)break}
@@ -1335,7 +1390,7 @@ function drawMap(canvas,x,y,s,full=false){
    mapState.pins.push([u,t,width,a,b,H])
   }
  }else for(const v of views){dot(X(v[2]),Y(v[3]),5,'white');dot(X(v[2]),Y(v[3]),3,'#b57f31')}
- if(!S.home&&town)for(const n of town.law.crew){const u=X(n.x),v=Y(n.y);if(n.state!=='gone'&&u>0&&v>0&&u<w&&v<h){dot(u,v,4.6,'#fff');dot(u,v,3.3,'#d2402b')}}
+ if(full&&!S.home&&town)for(const n of town.law.crew){const u=X(n.x),v=Y(n.y);if(n.state!=='gone'&&u>0&&v>0&&u<w&&v<h){dot(u,v,4.6,'#fff');dot(u,v,3.3,'#d2402b')}}
  if(!S.home){
   g.save();g.translate(X(S.x),Y(S.y));g.rotate(S.yaw)
   dot(0,0,full?7:11,'#fff');dot(0,0,full?5:9,'#146b7c')
@@ -1478,14 +1533,38 @@ function landing(h,k){
  }
  return null
 }
+const linksFrom=h=>(data.skyways||[]).filter(e=>e.name===h.R.full)
+ function bridgeNear(r){return (data.skyways||[]).find(e=>Math.abs(S.fl-e.z)<.2&&Math.hypot(e.x-S.x,e.y-S.y)<r)}
+ function crossBridge(e){
+  if(S.veil||S.room||S.air||S.down||S.bike||S.fly||S.bus||S.drive||S.view===2||e!==bridgeNear(2.5))return
+  const door=houses.entries.find(q=>q.name===e.name);if(!door)return
+  if(S.armed)arm();moves.stop();leader.stop()
+  veil(()=>{
+   if(S.home)return
+   game.quit(true);const h=houses.enter(door),p=landing(h,1)
+   if(!p){houses.hide(h);msg('二楼暂时无法落脚');return}
+   S.room=h;S.x=p[0];S.y=p[1];S.yaw=Math.atan2(-h.e.nx,-h.e.ny);S.pitch=-.04;S.from=null
+   settle(p[2]);indoors(true);houses.show(h,S.fl);game.count('room');HUD();msg(e.name+' · 二楼')
+  })
+ }
+ function takeBridge(h,e){
+  if(S.room!==h||S.veil||!e||yard(e.px,e.py,.4,false,e.z))return msg('连廊入口暂不可用')
+  close();moves.stop();leader.stop()
+  veil(()=>{
+   leave(null,true);S.x=e.px;S.y=e.py;S.yaw=Math.atan2(e.px-e.x,e.py-e.y);S.pitch=-.045;S.zoom=.83;S.from=null;settle(e.z)
+   visible();HUD();msg('二楼连廊 · 前往'+e.to)
+  })
+ }
 function floors(){
  const h=S.room
- if(!h?.R.tower||S.veil||S.fall||S.down)return
+ if(!h||(!h.R.tower&&!linksFrom(h).length)||S.veil||S.fall||S.down)return
  const now=houses.storey(h,S.fl),buttons=Array.from({length:h.n},(_,k)=>{
   const deck=h.R.deck&&k===h.n-1
   return '<button data-level="'+k+'" class="'+(deck?'deckKey':'')+'" aria-label="'+(k+1)+'楼'+(deck?'观景平台':'')+'" aria-current="'+(k===now)+'">'+(k+1)+(deck?' · 观景台':'')+'</button>'
  })
- panel('levels',h.R.full+' · 楼层直达','<p>选择想去的楼层。室内布局为漫游示意。</p><div class="levelKeys">'+buttons.join('')+'</div>')
+ const links=linksFrom(h)
+ panel('levels',h.R.full+' · 楼层直达',links.map((e,i)=>'<button class="bridgeBtn" data-bridge="'+i+'">二楼连廊　→　'+e.to+'</button>').join('')+'<p>选择想去的楼层。室内布局为漫游示意。</p><div class="levelKeys">'+buttons.join('')+'</div>')
+ for(const key of $('content').querySelectorAll('[data-bridge]'))key.onclick=()=>takeBridge(h,links[+key.dataset.bridge])
  for(const key of $('content').querySelectorAll('[data-level]'))key.onclick=()=>{
   const k=Number(key.dataset.level),p=landing(h,k)
   if(!p||S.room!==h){close();msg('这里暂时无法落脚');return}
@@ -1526,12 +1605,14 @@ function act(a){
  if(a==='stop')S.auto=0
  if(a==='nolead'){leader.stop();msg('纸飞机收起来了')}
  if(a==='faster'||a==='slower')shift(S.gear[mode()]+(a==='faster'?1:-1))
+ if(!S.drive&&!S.bike&&!S.bus&&(S.air||S.fl>=3||S.room)&&['bike','bus','jack','greet'].includes(a))return msg(S.air?'落地后再试':'请先回到地面')
  if(a==='jack')return town.jack()
  if(a==='bike')return toggleBike()
  if(a==='bus')return takeBus()
  if(a==='punch')return punch()
- if(a==='jump'){if(S.bike||S.bus||S.drive)return msg('下车以后才能跳');S.leap=true;return}
+ if(a==='jump')return requestJump()
  if(a==='emote')return S.popup==='emote'?close():emoteMenu()
+ if((a==='door'||a==='face')&&S.ask?.link)return crossBridge(S.ask.link)
  if(a==='door'||a==='face'&&S.ask?.door)return S.ask?.door&&enter(S.ask.door)
  if(a==='grille'||a==='face'&&S.ask?.grille)return roll()
  if(a==='face'||a==='card')return pass(a)
@@ -1547,6 +1628,7 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('button')
  if(!b)return
  if(b.dataset.quality){keep('quality',b.dataset.quality);fine?.choose(b.dataset.quality);for(const e of document.querySelectorAll('[data-quality]'))e.setAttribute('aria-pressed',e===b);return}
+ if(b.id==='jump'&&e.detail&&performance.now()-(S.lastJumpTouch??-1000)<950)return
  if(b.dataset.act)act(b.dataset.act)
  if(b.dataset.fly){b.blur();return fly(b.dataset.fly)}
  if(b.dataset.album)return album(+b.dataset.album)
@@ -1564,9 +1646,10 @@ document.addEventListener('click',e=>{
  if(!S.home&&!S.popup&&!S.loading){if(b.dataset.view)look(+b.dataset.view);if(b.dataset.gear)shift(+b.dataset.gear);b.blur()}
 })
 addEventListener('keydown',e=>{
- if(e.metaKey||e.ctrlKey||e.altKey||e.repeat)return
- const k={KeyM:'map',KeyV:'view',KeyB:'aerial',KeyP:'stats',KeyN:'mute',KeyF:'bike',KeyT:'bus',KeyJ:'punch',KeyR:'bell',KeyE:'face',KeyQ:'card',KeyG:'rocket',KeyH:'emote',KeyO:'wear',KeyY:'jack',KeyK:'play',KeyX:'skill',KeyI:'greet',KeyU:'bare',KeyL:'shoot',Space:'punch',Minus:'slower',BracketLeft:'slower',NumpadSubtract:'slower',Equal:'faster',BracketRight:'faster',NumpadAdd:'faster',Escape:'close'}[e.code]
+ if(e.metaKey||e.ctrlKey||e.altKey)return
+ const k={KeyM:'map',KeyV:'view',KeyB:'aerial',KeyP:'stats',KeyN:'mute',KeyF:'bike',KeyT:'bus',KeyJ:'punch',KeyR:'bell',KeyE:'face',KeyQ:'card',KeyG:'rocket',KeyH:'emote',KeyO:'wear',KeyY:'jack',KeyK:'play',KeyX:'skill',KeyI:'greet',KeyU:'bare',KeyL:'shoot',Minus:'slower',BracketLeft:'slower',NumpadSubtract:'slower',Equal:'faster',BracketRight:'faster',NumpadAdd:'faster',Escape:'close'}[e.code]
  if(e.code==='Space'&&!S.home&&!S.popup)e.preventDefault()
+ if(e.repeat)return
  if(k==='close'&&kite.S.film&&!S.popup)return filmEnd()
  if(S.view===2&&!S.home&&!S.popup&&!kite.S.film){const c={Digit1:'gear:0',Digit2:'gear:1',Digit3:'gear:2',KeyH:'home',KeyG:'land',KeyT:'track',KeyL:'snap',KeyR:'rec',KeyK:'clips'}[e.code];if(c)return fly(c);if(aloft()&&['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyC','KeyQ','KeyE','KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight'].includes(e.code)){e.preventDefault();return void(S.keys[e.code]=true)}}
  if(cam_?.st.on&&!S.popup){if(e.code==='Escape')return cam_.toggle(false);if(e.code==='Enter'||e.code==='Space'){e.preventDefault();return cam_.shoot()}if(k&&!['shoot','emote','view','skill','greet','bike','slower','faster'].includes(k))return}
@@ -1575,7 +1658,10 @@ addEventListener('keydown',e=>{
  if(S.fly&&!S.popup&&!S.home&&(e.code==='Space'||e.code==='KeyC'))return void(S.keys[e.code]=true)
  if(['punch','face','card','rocket'].includes(k)&&(S.home||S.popup))return
  if(/^(Digit|Numpad)[1-9]$/.test(e.code)&&!S.home&&S.popup==='emote')return emote(+e.code.at(-1)-1)
- if(e.code==='KeyC'&&!S.home&&!S.popup){if(S.bike||S.bus||S.drive)return msg('下车以后才能跳');if(!S.air||S.air.v<0&&S.air.h<.2)S.leap=true}
+ if((e.code==='Space'||e.code==='KeyC')&&!S.home&&!S.popup){
+  if(e.code==='KeyC')S.keys.KeyC=true
+  return requestJump()
+ }
  if(k)act(k)
  else if(/^(Digit|Numpad)[67]$/.test(e.code)&&!S.popup&&!S.home&&S.view!==2)emote(+e.code.slice(-1)-6)
  else if(/^(Digit|Numpad)[1-5]$/.test(e.code)&&!S.popup&&!S.home&&!S.loading)shift(+e.code.slice(-1)-1)
@@ -1598,14 +1684,14 @@ function zoomBy(k,step=0){
  else if(S.view===1){S.pull=k>1?(S.pull||0)+step:0;if(S.pull>90){S.pull=0;S.zoom=.62;look(0)}}
  else{S.zoom=clamp(S.zoom*k,.42,2);S.pull=0;if(S.zoom<=.425){S.zoom=1;look(1)}}
 }
-el.onpointerdown=e=>{if(e.pointerType==='touch'){touch.set(e.pointerId,[e.clientX,e.clientY]);if(touch.size===2){pinch=spread();drag=null;el.setPointerCapture(e.pointerId);return}}if(drag||touch.size>1)return;drag={x:e.clientX,y:e.clientY,angle:S.home?S.orbit:S.yaw,p:S.pitch,id:e.pointerId};el.setPointerCapture(e.pointerId)}
+el.onpointerdown=e=>{if(e.pointerType==='touch'){touch.set(e.pointerId,[e.clientX,e.clientY]);if(touch.size===2){pinch=spread();drag=null;el.setPointerCapture(e.pointerId);return}}if(drag||touch.size>1)return;drag={x:e.clientX,y:e.clientY,startY:e.clientY,angle:S.home?S.orbit:S.yaw,p:S.pitch,id:e.pointerId};el.setPointerCapture(e.pointerId)}
 el.onpointermove=e=>{
  if(touch.has(e.pointerId)){touch.set(e.pointerId,[e.clientX,e.clientY]);if(touch.size===2){const d=spread();if(!S.home)zoomBy(pinch/Math.max(d,20),Math.abs(pinch-d)*1.6);pinch=d;return}}
  if(!drag||drag.id!==e.pointerId)return
  const dx=e.clientX-drag.x,dy=e.clientY-drag.y
  if(S.home){S.orbit=drag.angle+dx*.011;return}
  if(S.view===2){if(!kite.S.film)kite.drag(e.clientX-(drag.lx??drag.x),e.clientY-(drag.ly??drag.y));drag.lx=e.clientX;drag.ly=e.clientY;return}
- const fine=S.armed?.7:1;S.yaw=drag.angle+dx*.005*fine;S.pitch=clamp(drag.p+dy*.004,-.81,1.16);S.lookT=clockNow
+ const fine=S.armed?.7:1;S.yaw=drag.angle+dx*.005*fine;S.pitch=clamp(drag.p-dy*.004*fine,-.81,1.16);drag.p=S.pitch;drag.y=e.clientY;drag.moved=drag.moved||Math.hypot(dx,e.clientY-drag.startY)>5;S.lookT=clockNow
  if(Math.abs(dx)>4)S.autoYaw=false
 }
 el.onpointercancel=e=>{touch.delete(e.pointerId);drag=null}
@@ -1613,7 +1699,7 @@ el.onpointerup=e=>{
  touch.delete(e.pointerId)
  if(drag?.id!==e.pointerId)return
  const old=drag;drag=null
- if(S.home||S.popup||Math.hypot(old.x-e.clientX,old.y-e.clientY)>5)return
+ if(S.home||S.popup||old.moved||Math.hypot(old.x-e.clientX,old.startY-e.clientY)>5)return
  const ray=new T.Raycaster()
  ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},camera)
  if(S.armed&&S.view!==2)return fire()
@@ -1640,7 +1726,13 @@ stick.onpointermove=e=>{
  let r=stick.getBoundingClientRect(),x=e.clientX-r.x-r.width/2,y=e.clientY-r.y-r.height/2,d=Math.max(37,Math.hypot(x,y))
  S.joy=[x/d,y/d];$('knob').style.transform='translate('+37*x/d+'px,'+37*y/d+'px)'
 }
-stick.onlostpointercapture=stick.onpointerup=stick.onpointercancel=()=>{stickId=null;reset()}
+stick.onlostpointercapture=stick.onpointerup=stick.onpointercancel=e=>{if(e.pointerId!==stickId)return;stickId=null;S.joy=[0,0];$('knob').style.transform=''}
+ // A second contact does not always generate a click in mobile browsers.
+ $('jump').addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='touch'||S.popup||S.home||S.loading)return
+  e.preventDefault();S.lastJumpTouch=performance.now();requestJump()
+ })
 window.jmuMetrics=()=>({fps,calls:S.calls,tris:S.tris,regions:Object.keys(active).length,view:S.view,yaw:S.yaw,head:S.head,mode:mode(),pace:pace(),v:S.v,bike:S.bike,bus:S.bus&&{id:S.bus.id,s:S.bus.s,next:S.bus.next.name,off:S.bus.off},armed:S.armed,scan:S.scan?.kind,ask:S.ask&&Object.keys(S.ask)[0],lean:S.lean,fall:S.fall&&{kind:S.fall.kind,way:S.fall.way,t:S.fall.t,up:S.fall.up,dust:S.fall.dust,walk:S.fall.walk,lift:S.fall.lift,tilt:bike?.rotation.z,end:S.fall.end,x:S.fall.x,y:S.fall.y},swans:birds?.list.map(b=>({x:b.x,y:b.y,v:b.v,mood:b.mood})),cam:{third:C.third,bird:C.bird,free:C.free,fov:camera?.fov,p:camera?.position.toArray()},people:(people?.list||[]).filter(n=>n.outer.visible).map(n=>({id:n.id,kind:n.kind,state:n.state,x:n.x,y:n.y,d:n.d})),x:S.x,y:S.y,auto:S.auto,meters:S.meters,loaded:S.ready,rig:Object.keys(rig).filter(i=>/^Arm|^Leg/.test(i))})
-if(location.hash==='#test')window.jmu={landing,outdoorArm,visible,fabric,sheer,get fine(){return fine},REACH,get solo(){return solo},get lake(){return lake},T,group,cast,get game(){return game},get cam_(){return cam_},wear,crash:(...a)=>crash(...a),getOn,stepOff,get K(){return K},get frog(){return frog},get rig(){return rig},kite,S,C,act,go,lead,forecast,get leader(){return leader},get weather(){return weather},path,block,views,get people(){return people},get birds(){return birds},get camera(){return camera},get scene(){return scene},get gl(){return renderer},settle,look,get gate(){return gate},get rolls(){return rolls},get moves(){return moves},get felled(){return felled},get tubes(){return tubes},get wreck(){return wreck},get houses(){return houses},enter,leave,zone:y=>loadZone(region(y)),emote,get racks(){return racks},get rk(){return rk},get coach(){return coach},data,dark:()=>dark,get town(){return town},get wheel(){return wheel},takeWheel,getOut,bust,hit,blast,wallBy}
+installHud();
+if(location.hash==='#test')window.jmu={takeBridge,crossBridge,bridgeNear,landing,outdoorArm,visible,fabric,sheer,get fine(){return fine},REACH,get solo(){return solo},get lake(){return lake},T,group,cast,get game(){return game},get cam_(){return cam_},wear,crash:(...a)=>crash(...a),getOn,stepOff,get K(){return K},get frog(){return frog},get rig(){return rig},kite,S,C,act,go,lead,forecast,get leader(){return leader},get weather(){return weather},path,block,views,get people(){return people},get birds(){return birds},get camera(){return camera},get scene(){return scene},get gl(){return renderer},settle,look,get gate(){return gate},get rolls(){return rolls},get moves(){return moves},get felled(){return felled},get tubes(){return tubes},get wreck(){return wreck},get houses(){return houses},enter,leave,zone:y=>loadZone(region(y)),emote,get racks(){return racks},get rk(){return rk},get coach(){return coach},data,dark:()=>dark,get town(){return town},get wheel(){return wheel},takeWheel,getOut,bust,hit,blast,wallBy}
 createRoot(el).render(<Canvas shadows dpr={SHARP} gl={{antialias:true,alpha:true,powerPreference:'high-performance'}} camera={{fov:52,near:.085,far:4200}} fallback={<p>当前设备无法启动 WebGL 2，请在启用硬件加速的浏览器中打开。</p>}><Engine/></Canvas>)

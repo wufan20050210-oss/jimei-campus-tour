@@ -42,7 +42,7 @@ export function street(E){ // E: S, scene, people, coach, racks, rk, wheel, bloc
   }}
  // ---- taking a vehicle --------------------------------------------------------------------------------------
  /** what is within reach here: a cyclist, or a vehicle */
- function prey(){if(!can()||S.bus||S.bike||S.room||S.air)return null;const n=people.rider(S.x,S.y,3.6),b=coach.jackable(S.x,S.y,3.4);if(n&&(!b||n.d<2.6))return {n};return b?{b}:null}
+ function prey(){if(!can()||S.bus||S.bike||S.room||S.fl>=3||S.air)return null;const n=people.rider(S.x,S.y,3.6),b=coach.jackable(S.x,S.y,3.4);if(n&&(!b||n.d<2.6))return {n};return b?{b}:null}
  function jack(){const q=prey();if(!q)return msg('身边没有能抢的车 · 靠近小白公交或骑车的人');if(S.armed)E.disarm();S.punch=null;S.wind=null;S.jack={...q,t:0,phase:'run',slow:0};tone(300,620,.1,.06,'triangle');if(q.b&&q.b.v>2&&!q.b.free)E.screech(.7)}
  function seizing(dt){ // runs there, pulls the other one off, gets in
   const j=S.jack;j.t+=dt;if(S.fall||S.swim){S.jack=null;return}
@@ -83,16 +83,31 @@ export function street(E){ // E: S, scene, people, coach, racks, rk, wheel, bloc
  // ---- the guards --------------------------------------------------------------------------------------------
  const law={heat:0,stars:0,lost:0,on:true,seen:0,grab:0,wait:0,crew:[]},crumbs=[],patrol=coach.list.find(b=>b.patrol)
  function heat(v){if(!law.on||S.down)return;law.hot=7;const was=law.stars;law.heat=min(5.5,law.heat+v);law.lost=0;law.stars=clamp(Math.floor(law.heat-.35),0,mobile?4:5);if(law.stars>was){law.ding=1.2;for(const d of [0,.14])tone(620,940,.13,.07,'triangle',d);if(!was)msg('保安盯上你了 · 甩开他们，或者躲一会儿');E.hud()}}
- function calm(){arms.reset();law.boom=law.hot=0;law.heat=law.stars=law.lost=law.grab=0;for(const n of law.crew)people.dismiss(n);law.crew.length=0;if(patrol){patrol.live=false;patrol.siren=false;patrol.g.visible=false;patrol.dyn.on=false;if(S.drive!==patrol)patrol.off_=!patrol.free}E.siren(0)}
+ function calm(){law.defeated=0;arms.reset();law.boom=law.hot=0;law.heat=law.stars=law.lost=law.grab=0;for(const n of law.crew)people.dismiss(n);law.crew.length=0;if(patrol){patrol.live=false;patrol.siren=false;patrol.g.visible=false;patrol.dyn.on=false;if(S.drive!==patrol)patrol.off_=!patrol.free}E.siren(0)}
  const arms=guns({...E,law})
+ people.onDefeat=()=>{
+  if(!law.on||S.down)return
+  heat(law.stars ? .7 : 2.4);law.wait=Math.max(law.wait,2.1)
+  law.defeated=(law.defeated||0)+1
+  msg('保安已被击败 · 增援正在赶来')
+ }
  /** a spot some way off, on ground he has walked over or on the road, out of the picture if possible */
  function spot(a,b,r){const look=(x,y)=>abs(wrap(atan2(x-S.x,y-S.y)-S.yaw))<.95,ok=(x,y)=>{const d=hypot(x-S.x,y-S.y);return d>a&&d<b&&!block(x,y,r,false,0)};for(const hid of [true,false])for(let i=crumbs.length;i--;){const [x,y]=crumbs[i];if(ok(x,y)&&!(hid&&look(x,y)))return [x,y]}
-  for(const hid of [true,false]){let t=0;while(t++<40){const s=random()*E.path.length,[x,y]=E.path.at(s);if(ok(x,y)&&!(hid&&look(x,y)))return [x,y]}}return null}
+  for(const hid of [true,false]){let t=0;while(t++<40){const s=random()*E.path.length,[x,y]=E.path.at(s);if(ok(x,y)&&!(hid&&look(x,y)))return [x,y]}}
+  // An isolated plaza may be a long way from the guided route.
+  for(const d of [22,27,18])for(let i=0;i<16;i++){
+   const angle=S.yaw+PI+i*2.4,dx=sin(angle),dy=cos(angle),x=S.x+d*dx,y=S.y+d*dy
+   if(!ok(x,y)||law.crew.some(n=>hypot(n.x-x,n.y-y)<3))continue
+   let open=true
+   for(let j=1;j<d;j+=.55)if(block(S.x+j*dx,S.y+j*dy,.28,false,0)){open=false;break}
+   if(open)return [x,y]
+  }
+  return null}
  function police(dt){
-  if(S.view===2||S.room){E.siren(0);return}
+  if(S.view===2||S.room||S.fl>=3){E.siren(0);return}
   const last=crumbs.at(-1);if(!last||hypot(last[0]-S.x,last[1]-S.y)>1.6){if(last&&hypot(last[0]-S.x,last[1]-S.y)>9)crumbs.length=0;if(!S.fly&&!S.swim)crumbs.push([S.x,S.y,!!S.drive||!!S.bike]);if(crumbs.length>90)crumbs.shift()}
   law.ding=max(0,(law.ding||0)-dt);const st=law.stars;if(!st){law.heat=max(0,law.heat-dt*.03);E.siren(0);if(patrol&&patrol.live&&patrol.d>70)calm();return}
-  law.crew=law.crew.filter(n=>n.role==='law'&&n.state!=='gone');let near=1e9;for(const n of law.crew){near=min(near,n.d);if(n.d>75){people.dismiss(n)}}if(patrol?.live)near=min(near,patrol.d)
+  law.crew=law.crew.filter(n=>n.role==='law'&&n.state!=='gone'&&!n.outAt);let near=1e9;for(const n of law.crew){near=min(near,n.d);if(n.d>75){people.dismiss(n)}}if(patrol?.live)near=min(near,patrol.d)
   if(near<(S.drive?38:27))law.lost=0;else law.lost+=dt
   if(law.lost>8+st*1.6){msg('甩掉保安了');chime();calm();return E.hud()}
   // on foot

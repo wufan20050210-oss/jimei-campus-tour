@@ -1,5 +1,6 @@
 // People with a skeleton: one skinned mesh each (one draw call), knees, elbows, a neck and a waist, and a loose body for when they are thrown about.
 import * as T from 'three'
+import {FOLK} from './folk.mjs'
 import {lamplit} from './surface.mjs'
 import {B,SHY,BUILD,LOOK,TEACHERS,GUARD,DRIVER,HOLD,buildOf,cut,wardrobeSheet} from './cast.mjs'
 export {B,LOOK,TEACHERS,GUARD,DRIVER}
@@ -25,7 +26,7 @@ export function person(k,phone,L=LOOK[k%LOOK.length]){
  /** put what he carries into his hands, or away */
  p.carry=on=>{on=!!(on&&p.L.kit);if(on!==p.with_){p.with_=on;m.geometry=cut(p.L,{phone:p.phone_,kit:on,far:p.far_,sit:p.sit_})}return on}
  /** simpler drawing for people further off */
- p.away=on=>{if(on!==p.far_){p.far_=on;m.geometry=cut(p.L,{phone:p.phone_,kit:p.with_,far:on,sit:p.sit_})}}
+ p.away=on=>{if(on!==p.far_||(!on&&p.detail!==FOLK.revision)){p.detail=FOLK.revision;p.far_=on;m.geometry=cut(p.L,{phone:p.phone_,kit:p.with_,far:on,sit:p.sit_})}}
  /** skirts and tied jackets lie differently on a seat */
  p.sits=on=>{if(on!==p.sit_){p.sit_=on;m.geometry=cut(p.L,{phone:p.phone_,kit:p.with_,far:p.far_,sit:on})}}
  return p.wear(L,!!phone)

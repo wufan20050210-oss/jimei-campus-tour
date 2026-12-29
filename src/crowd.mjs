@@ -50,7 +50,11 @@ export function crowd({scene,path,block,ground,mobile,racks,stops=[],posts=[]}){
   if(n.state==='fly'||n.state==='down'){ // already on the way: only pushed on
    for(let i=0;i<n.rag.p.length;i++)n.rag.o[i].addScaledVector(v,-.75/90)
   }else{n.outer.position.set(n.x,ground(n.x,n.y,n.fz)+n.z,-n.y);n.outer.rotation.set(0,PI-n.h,0);loosen(n,v,spin)}
-  go(n,'fly');n.hp=0;n.run=0;n.rag.power=power;say(n,pick(TALK[talk]||TALK.hit,said++),2.3);if(!lift)flash(n.x-X*.22,n.y-Y*.22,ground(n.x,n.y,n.fz)+1.1,.8+power*.5)
+  go(n,'fly');n.hp=0;n.run=0;
+  if((n.kind==='guard'||n.role==='law')&&!n.outAt){
+   n.outAt=3.2;n.aim=false;n.sw=0;n.angry=0;n.wave=0;api.onDefeat?.(n)
+  }
+  n.rag.power=power;say(n,pick(TALK[talk]||TALK.hit,said++),2.3);if(!lift)flash(n.x-X*.22,n.y-Y*.22,ground(n.x,n.y,n.fz)+1.1,.8+power*.5)
  }
  const thaw=n=>{n.ice=0;api.onThaw?.(n)}
  /** a blow that does not floor them: they reel, and some of them hit back. kind: jab, hook, body */
@@ -80,6 +84,21 @@ export function crowd({scene,path,block,ground,mobile,racks,stops=[],posts=[]}){
   carts(a,b,r){for(const c of env.fleet){if(c.off_&&!c.live||abs(c.x-a.x)>4.5||abs(c.y+a.z)>4.5)continue;const s=sin(c.h),k=cos(c.h),dx=a.x-c.x,dy=-a.z-c.y,u=dx*k-dy*s,v=dx*s+dy*k,w=c.W/2+r,l=c.L/2+r,g=ground(c.x,c.y)+c.z,top=g+(c.car?(v>-1.25&&v<.95?1.45:.93):2.12);if(abs(u)>=w||abs(v)>=l||a.y>top+r)continue
    const vx=c.free||c.live?c.vx:c.v*s,vy=c.free||c.live?c.vy:c.v*k,H=1/90;if(a.y>top-.2){a.y=top+r;b.y=a.y;b.x+=(a.x-vx*H-b.x)*.12;b.z+=(a.z+vy*H-b.z)*.12;continue}
    let mx,my;if(w-abs(u)<l-abs(v)){const m=(u<0?-w:w)-u;mx=m*k;my=-m*s}else{const m=(v<0?-l:l)-v;mx=m*s;my=m*k}a.x+=mx;a.z-=my;const q=hypot(mx,my)||1;b.x=a.x-(vx+mx/q*1.2)*H;b.z=a.z+(vy+my/q*1.2)*H}}}
+ // Reuse the guard's rig, not the defeated guard's position or behaviour.
+ function relieve(n,p){
+  const [gx,gy]=n.post
+  for(const d of [7,5,3,1.6,0])for(const k of [1,-1]){
+   const x=gx+k*d*cos(n.face),y=gy-k*d*sin(n.face)
+   if(hypot(x-p.x,y-p.y)<1.35||block(x,y,.4,false,0)||list.some(o=>o!==n&&solid(o)&&hypot(x-o.x,y-o.y)<.86))continue
+   // Keep a clear path to the post, including the last couple of steps.
+   let ok=true
+   for(let j=.25;j<d;j+=.25)if(block(gx+k*j*cos(n.face),gy-k*j*sin(n.face),.31,false,0)){ok=false;break}
+   if(!ok)continue
+   Object.assign(n,{x,y,h:n.face,z:0,fz:ground(x,y),hp:4,sayT:-8,wave:0,met:false,mixT:1,rag:null,relief:0,life:0,aim:false,cool:1,snap:0,ice:0,serial:(n.serial||0)+1})
+   n.g.position.set(0,0,0);n.outer.rotation.set(0,PI-n.face,0);dirty(n,false);pose(n,{});go(n,'walk');return
+  }
+  n.relief=.55
+ }
  const api={blend:from,list,say,flash,hurt,unseat,TALK,line:k=>pick(TALK[k],said++),
   /** bicycle bell: everybody ahead within earshot steps aside, even those who stand there on purpose */
   ring(x,y,yaw){let c=0;for(const n of list)if(solid(n)&&n.state==='walk'&&n.d<16&&abs(wrap(atan2(n.x-x,n.y-y)-yaw))<.75){n.heard=2.6;say(n,pick(TALK.bell,said++),1.7);c++}return c},
@@ -114,15 +133,21 @@ export function crowd({scene,path,block,ground,mobile,racks,stops=[],posts=[]}){
     const a=path.at(n.s),b=path.at(min(L,n.s+2)),was=n.dir;n.dir=(b[0]-a[0])*dx+(b[1]-a[1])*dy>0?1:-1;if(n.bike&&n.dir!==was)n.off0=n.off=2.35*n.dir;n.run=(bang?4.2:3)+rnd(0,1.8);n.clear=0;n.filmT=0;if(n.sayT<0||rnd()<.5)say(n,pick(TALK.panic,said++),1.8)}},
   /** somebody from the troop appears: role 'law' runs after the visitor, 'owner' after his vehicle, 'away' just runs */
   hire(o){const n=list.find(n=>n.kind==='extra'&&n.state==='gone')||list.filter(n=>n.kind==='extra'&&n.role!=='law').sort((a,b)=>b.d-a.d)[0];if(!n)return null;{const p=n.wear(o.look||LOOK[n.id%LOOK.length]);for(const k of ['L','build','size','tall','rl'])n[k]=p[k]}dirty(n,false);Object.assign(n,{x:o.x,y:o.y,h:o.h||0,z:0,fz:ground(o.x,o.y),role:o.role,aim:false,car:o.car||null,hp:o.role==='law'?3:3,run:0,angry:0,filmT:0,duck:0,life:0,grab:0,cool:1,sayT:-9,back:null,mixT:1,rag:null});n.g.position.set(0,0,0);go(n,o.role==='law'?'chase':'free');if(o.say)say(n,o.say,2);return n},
-  dismiss(n){n.state='gone';n.role=null;n.x=n.y=-9e3;n.outer.visible=false},
+  dismiss(n){n.outAt=n.relief=0;n.aim=false;n.state='gone';n.role=null;n.x=n.y=-9e3;n.outer.visible=false},
   /** a fresh start: everybody whole and on his feet */
-  calm(){for(const n of list){if(n.kind==='extra'){api.dismiss(n);continue}if(n.bike){n.bike.visible=true;n.cart=null}n.angry=n.run=n.filmT=n.duck=n.snap=n.ice=n.laugh=n.cheer=0;n.z=0;dirty(n,false);if(n.state!=='walk'){n.rag=null;n.hp=3;n.shift=0;go(n,'walk')}n.mixT=1}},
+  calm(){for(const n of list){if(n.kind==='extra'){api.dismiss(n);continue}if(n.bike){n.bike.visible=true;n.cart=null}n.angry=n.run=n.filmT=n.duck=n.snap=n.ice=n.laugh=n.cheer=0;n.z=0;n.outAt=n.relief=0;dirty(n,false);if(n.kind==='guard'){[n.x,n.y]=n.post;n.h=n.face;n.hp=4;n.sw=0;n.aim=false;n.outer.rotation.set(0,PI-n.face,0);pose(n,{})}if(n.state!=='walk'){n.rag=null;n.hp=n.kind==='guard'?4:3;n.shift=0;go(n,'walk')}n.mixT=1}},
   guard(x,y,talk){const n=list.filter(n=>n.kind==='guard'&&n.outer.visible&&n.state==='walk'&&hypot(n.x-x,n.y-y)<16)[0];if(n){say(n,pick(TALK[talk],said++),2);n.wave=talk==='pass'?1.3:0}},
   update(dt,p){ // p: x,y,yaw,speed,bike,auto,far; foot: can be hit; hit(n,force), seize(n,dt): what they do to the visitor
    for(const h of hits)if(h.q.visible){h.t+=dt;const k=h.t/.17;h.q.scale.setScalar(h.k*(.45+.9*sqrt(k)));h.q.material.opacity=clamp(1.7-1.7*k,0,1);if(k>=1)h.q.visible=false}
    env.fleet=p.buses||[]
    const near=[]
-   for(const n of list){if(n.state==='gone')continue;n.d=hypot(n.x-p.x,n.y-p.y);if(n.d<(n.kind==='extra'?120:78)&&!p.far)near.push(n);else{n.outer.visible=false;if(n.kind==='extra'&&!p.far&&n.role!=='law')api.dismiss(n);else if(n.bike&&!n.bike.visible&&!p.far&&n.d>90&&(n.foot+=dt)>20&&n.cart!==p.own){racks?.hide(n.cart);n.cart=null;n.bike.visible=true;n.off=n.off0=2.35*n.dir;n.shift=0;const w=place(n.s,n.off);n.x=w[0];n.y=w[1];go(n,'walk')}}}
+   for(const n of list){
+    if(n.outAt>0 && (n.outAt-=dt)<=0){
+     n.outAt=0;n.rag=null;n.aim=false;n.bubble.visible=false;n.outer.visible=false
+     if(n.kind==='guard'){n.relief=4.8;go(n,'gone')}else api.dismiss(n)
+    }
+    if(n.relief>0&&(n.relief-=dt)<=0)relieve(n,p)
+    if(n.state==='gone')continue;n.d=hypot(n.x-p.x,n.y-p.y);if(n.d<(n.kind==='extra'?120:78)&&!p.far)near.push(n);else{n.outer.visible=false;if(n.kind==='extra'&&!p.far&&n.role!=='law')api.dismiss(n);else if(n.bike&&!n.bike.visible&&!p.far&&n.d>90&&(n.foot+=dt)>20&&n.cart!==p.own){racks?.hide(n.cart);n.cart=null;n.bike.visible=true;n.off=n.off0=2.35*n.dir;n.shift=0;const w=place(n.s,n.off);n.x=w[0];n.y=w[1];go(n,'walk')}}}
    near.sort((a,b)=>(a.kind==='extra'?a.d-60:a.d)-(b.kind==='extra'?b.d-60:b.d))
    // nobody stands inside anybody else: the later one gives way, sideways as far as there is room
    for(let i=0;i<min(near.length,20);i++){const n=near[i];if(!solid(n)&&i>0||n.state==='down'||n.state==='fly')continue;for(let j=i+1;j<min(near.length,20);j++){const m=near[j];if(!solid(m)||abs(m.x-n.x)>.7||abs(m.y-n.y)>.7)continue;const w=(n.bike?.visible||m.bike?.visible)?.72:.56,dx=m.x-n.x,dy=m.y-n.y,d=hypot(dx,dy);if(d>=w)continue;const a=d>.01?atan2(dx,dy):m.id,g=(w-d)*min(1,dt*14);
@@ -213,7 +238,7 @@ export function crowd({scene,path,block,ground,mobile,racks,stops=[],posts=[]}){
      const b=tumble(n,dt,env);if(b>3.4&&n.t>.12){if(p.thump&&(n.thT||0)<n.t){n.thT=n.t+.16;p.thump(n,min(1,b/11))}}
      if(n.rag.rest>.3||n.t>5){go(n,'down');n.thT=0}
     }else if(n.state==='down'){
-     if(n.t<1.6||n.rag.fast>.4)tumble(n,dt,env);if(n.t>(n.rag.power>1.5?1.5:.75)&&n.rag.fast<.8){ // gets up where there is room
+     if(n.t<1.6||n.rag.fast>.4)tumble(n,dt,env);if(!n.outAt&&n.t>(n.rag.power>1.5?1.5:.75)&&n.rag.fast<.8){ // gets up where there is room
       const w=lying(n);from(n);n.lie=w.up;n.fz=ground(n.x,n.y,n.fz||0);n.h=w.up?w.head+PI:w.head;const O=n.outer,q=O.quaternion.clone();O.rotation.set(0,PI-n.h,0);O.quaternion.setFromEuler(O.rotation);n.from.hips.premultiply(q.premultiply(O.quaternion.clone().invert()));n.spot=[n.x,n.y];n.perch=max(0,(block.rest?.(n.x,n.y,1)??-9)-ground(n.x,n.y,n.fz));if(n.perch||block(n.x,n.y,.3,false,n.fz)){let f=null;const free=(x,y)=>!block(x,y,.3,false,n.fz)&&!((block.rest?.(x,y,1)??-9)>.12);for(let r=.2;r<4.2&&!f;r+=.2)for(let j=0;j<16&&!f;j++){const x=n.x+r*sin(j*.3927),y=n.y+r*cos(j*.3927);if(free(x,y))f=[x,y]}if(f)n.spot=f}
       go(n,'up')}
     }else if(n.state==='up'){
@@ -244,7 +269,7 @@ export function crowd({scene,path,block,ground,mobile,racks,stops=[],posts=[]}){
     n.bubble.visible=n.sayT>0&&!p.hush;if(n.bubble.visible){n.bubble.position.set(0,top+(n.tall-n.build.HIP*n.size)*lerp(1.12,.80,low)+.20+(n.bike?.visible?.08:0)+.02*sin(n.t*4),0);n.bubble.material.opacity=min(1,n.sayT*5)}
     if(stars)n.head.getWorldPosition(tmpV),n.outer.worldToLocal(tmpV)
     n.stars.forEach((q,j)=>{q.visible=stars;if(stars){const a=n.t*4+j*2.09,R=.12+n.build.headR*n.size;q.position.set(tmpV.x+R*cos(a),tmpV.y+(n.build.tall-n.build.NECK)*n.size+.05+.05*sin(a*2),tmpV.z+R*sin(a))}})
-    n.mesh.castShadow=n.d<42;n.away(n.d>(n.far_?(mobile?7:13):(mobile?9:16)))
+    n.mesh.castShadow=n.d<(mobile?17:29);n.away(n.d>(n.far_?(mobile?6:9):(mobile?8:12)))
    })
   }}
  const tmpV=V(),t1=V(),t2=V(),qi=new T.Quaternion()

@@ -77,7 +77,32 @@ export function buses({scene,data,ground,mobile,count=mobile?4:7,cars=0}){
  /** leans to the wheel at x,y,z with rim radius r */
  const atWheel=(q,x,y,z,r,lean)=>{q.spine.rotation.x=lean;q.head.rotation.x=-lean*.8;for(const i of [0,1])reach(q,i,x+(i?1:-1)*(r-.01),y+.03,z-.055,[.8,-1,-.1]);return q}
  const blank={v:0,x:0,y:0,h:0,acc:0,roll:0,steer:0,sayT:0,wait:0,held:0,horn:0,hail:0,jolt:0,shut:0,z:0,vz:0,tip:0,next:null,free:false,vx:0,vy:0,hp:100,burn:0,dead:0,grab:0,away:0,side:0}
- const enlist=b=>{b.id=list.length;b.dyn={p:[[0,-9e3],[0,-9e3],[0,-9e3],[0,-9e3]],on:true,what:'bus'};list.push(b);return b}
+ // Beyond the gate the tyres, signs, passengers and cabin used to cost
+ // a dozen submissions per small vehicle. Share a single silhouette per paint.
+ const distant=new Map()
+ function trafficMesh(b){
+  const car=b.car,k=car?COLORS[(list.length-count)%COLORS.length]:WHITE
+  if(!distant.has(k)){
+   const l=[],w=car?.76:.78
+   if(car){
+    l.push(box(0,.57,0,1.49,.51,3.75,k),box(0,.87,0,1.46,.14,3.65,k),
+      box(0,1.145,-.24,1.33,.47,1.65,0x3e4d54),box(0,1.417,-.25,1.38,.08,1.69,k))
+   }else{
+    l.push(box(0,.36,0,1.55,.35,5,WHITE),box(0,2.16,-.11,1.63,.12,4.4,WHITE),
+     box(0,.73,2.16,1.5,.56,.65,WHITE),box(0,.78,-2.2,1.51,.81,.41,WHITE))
+    for(const z of ROWS)l.push(box(0,.87,z-.1,1.43,.62,.21,SEAT))
+    for(const x of [-.714,.714])for(const z of [-2.1,.1,1.78])l.push(box(x,1.37,z,.065,1.57,.06,WHITE))
+   }
+   for(const s of [-1,1])for(const f of [-1,1]){
+    l.push(paint(new T.CylinderGeometry(b.tyre,b.tyre,.206,10).rotateZ(PI/2).translate((w-.08)*s,b.tyre,b.ax*f),RUBBER))
+    l.push(box(s*.49,.71,(car?1.88:2.49)*f,.3,.14,.045,f>0?0xffefd9:0xac2121))
+   }
+   l.push(box(car?.36:.38,car?1.11:1.31,car?0:1,.31,.42,.27,0x475464),box(.37,car?1.35:1.64,car?0:1,.19,.22,.21,0x624636))
+   distant.set(k,mergeGeometries(l))
+  }
+  const mesh=new T.Mesh(distant.get(k),skin);mesh.visible=false;mesh.name='traffic';b.g.add(mesh);return mesh
+ }
+ const enlist=b=>{if(!b.patrol)b.simple=trafficMesh(b);b.id=list.length;b.dyn={p:[[0,-9e3],[0,-9e3],[0,-9e3],[0,-9e3]],on:true,what:'bus'};list.push(b);return b}
  for(let k=0;k<count;k++){
   const g=new T.Group(),hull=new T.Group(),m=new T.Mesh(G,skin);m.castShadow=m.receiveShadow=true;hull.add(m);g.rotation.order='YXZ'
   const w=new T.Mesh(screenG,glass);w.position.set(0,1.555,2.0);w.rotation.x=-.517;w.renderOrder=2;hull.add(w)
@@ -110,6 +135,13 @@ export function buses({scene,data,ground,mobile,count=mobile?4:7,cars=0}){
  function draw(b,dt,p){
   b.vz-=(b.free?13:11)*dt;b.z+=b.vz*dt;if(b.z<0){b.z=0;if(b.vz<-3)p.land?.(b,-b.vz);b.vz=b.vz<-1.4?-b.vz*.3:0}b.tip=(b.tip||0)*exp(-3.2*dt)
   b.g.visible=p.far||b.d<(mobile?130:230);if(!b.g.visible)return
+  if(b.simple){
+   const lite=(!p.full&&!b.free&&!b.dead&&!b.rider&&b.hp>0&&!b.burn&&b.d>(b.simple.visible?48:57))
+   if(lite!==b.simple.visible||lite&&b.tyres[0].visible){
+    b.simple.visible=lite;b.hull.visible=!lite
+    if(!b.dead)for(const t of b.tyres)t.visible=!lite
+   }
+  }
   if(b.d<26){b.lt=(b.lt||0)+dt;for(const q of b.folk)if(q.g.visible)live(q,b.lt,{talk:sin(b.lt*.31+q.tone*2)>.5?1:0});live(b.driver,b.lt)}
   b.g.position.set(b.x,ground(b.x,b.y)+b.z,-b.y);b.g.rotation.set(0,PI-b.h,b.tip*min(1,b.z*2+.2));const jig=abs(b.v)>.3?.004*sin(b.roll*2.3):0
   b.hull.rotation.set(clamp(b.acc*-.011,-.045,.045),0,clamp(b.free?b.side*.0085:-wrap(b.steer)*b.v*.018,-.06,.06));b.hull.position.y=jig

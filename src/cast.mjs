@@ -193,7 +193,7 @@ function lap(g,b,{tube}){
    ii[i*4]=B.hips;ii[i*4+1]=ii[i*4+2]=ii[i*4+3]=0;w[i*4]=1;w[i*4+1]=w[i*4+2]=w[i*4+3]=0}m[i*3]=v.x;m[i*3+1]=v.y;m[i*3+2]=v.z}
  const h=new T.BufferGeometry();for(const k of ['color','uv'])h.setAttribute(k,g.attributes[k]);h.setAttribute('position',new T.BufferAttribute(p,3));h.setAttribute('normal',new T.BufferAttribute(m,3));h.setAttribute('skinIndex',new T.BufferAttribute(ii,4));h.setAttribute('skinWeight',new T.BufferAttribute(w,4));h.setIndex(g.index);h.boundingSphere=g.boundingSphere;return h}
 export function cut(L,{phone=false,kit=false,far=false,sit=false}={}){
- const key=JSON.stringify([L,phone,far]);let S=store.get(key);fine=far?.5:1;if(!S)store.set(key,S=make(L,phone));if(sit&&LAP[L.folk]){fine=1;return S.lap??=lap(S.bare,buildOf(L),LAP[L.folk])}if(sit&&L.head){const g=S.lap??=people(L,phone,true);fine=1;return g}if(!kit||!L.kit){fine=1;return S.bare}
+ const key=JSON.stringify([L,phone,far,!far&&FOLK.revision]);let S=store.get(key);fine=far?.5:1;if(!S)store.set(key,S=make(L,phone));if(sit&&LAP[L.folk]){fine=1;return S.lap??=lap(S.bare,buildOf(L),LAP[L.folk])}if(sit&&L.head){const g=S.lap??=people(L,phone,true);fine=1;return g}if(!kit||!L.kit){fine=1;return S.bare}
  if(!S.full&&L.head&&(!L.kit||FOLK.people[L.kit]||!L.teacher)){S.full=FOLK.people[L.kit]?mergeGeometries([S.bare,alike(folkBody(L.kit,far,0xffffff,place))]):S.bare;S.full.boundingSphere=S.bare.boundingSphere}
  if(!S.full){const l=[S.bare],b=buildOf(L);props(L,b,(g,c,uv)=>l.push(dye(g,c,B.spine,uv)));S.full=mergeGeometries(L.folk?l.map(alike):l);S.full.boundingSphere=S.bare.boundingSphere}fine=1;return S.full}
 // ---- eyes and mouths: little pictures with holes round them, laid on the face; the bones `eyes` and `lips` squash and open them

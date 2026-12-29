@@ -87,7 +87,7 @@ const BUDS=Array.from({length:15},(_,i)=>{const y=1-1.72*(i+.5)/15,r=Math.sqrt(1
 /** a crown made of many small ones */
 const lump=(x,y,z)=>{const l=hypot(x,y,z)||1;let m=0;for(const [a,b,c,k] of BUDS){const d=Math.acos(Math.min(1,(x*a+y*b+z*c)/l))/(.60*k);if(d<1)m=Math.max(m,Math.sqrt(1-d*d)*k)}return (.80+.30*m)*(y<-.45*l?.86:1)}
 export function grove(trees,mobile){
- const k=woods(mobile),g=new T.Group(),tmp=new T.Object3D(),col=new T.Color(),NEAR=mobile?34:74,MID=mobile?80:150,cap=mobile?1400:5200
+ const k=woods(mobile),g=new T.Group(),tmp=new T.Object3D(),col=new T.Color(),NEAR=mobile?32:60,MID=mobile?70:119,cap=mobile?1400:5200
  const make=(geo,m,n)=>{const q=new T.InstancedMesh(geo,m,Math.max(1,n));q.frustumCulled=false;q.count=0;g.add(q);return q}
  const green=make(k.near,k.leaf,cap),bloom=make(k.near,k.bloom,Math.floor(cap/2)),far=make(k.far,k.plain,trees.length),tiny=make(k.tiny,k.plain,trees.length),stick=make(k.stick,k.bark,trees.length),stems=k.stems.map((s,i)=>make(s,k.bark,Math.min(260,trees.filter(t=>t[4]===i).length)))
  green.castShadow=bloom.castShadow=far.castShadow=stick.castShadow=true;stems.forEach(s=>s.castShadow=true)
@@ -98,7 +98,7 @@ export function grove(trees,mobile){
   // Keep all local shadow casters and a margin for turning and the water reflection.
   const limited=!bird&&view,heading=limited?Math.round(view.yaw*6):0
   const fx=sin(heading/6),fy=cos(heading/6),wide=limited?Math.ceil(view.half*8)/8:0,edge=cos(wide+.27)
-  const trim=!!view?.low,range=trim?350:mobile?325:520
+  const trim=!!view?.low,range=trim?302:mobile?320:464
   far.castShadow=stick.castShadow=!limited||mobile
 
   const c=[floor(x/14),floor(y/14),bird,heading,wide,trim].join();if(c===key&&!again)return;key=c
@@ -116,7 +116,7 @@ export function grove(trees,mobile){
    if((near||mid)&&room){
     // half the puffs, a little larger, in the middle distance
     for(let i=0;i<cr.length;i+=near&&(!tree[5]||d<38)?1:2){const [cx,h,cz,R,e]=cr[i],w=R*(near&&(!tree[5]||d<38)?1.12:1.42),j=m===green?a++:b++;set(m,j,u+(cx*co+cz*si)*q,h*q,-v+(cz*co-cx*si)*q,w*q,w*e*q,w*q,r+i*2.1);m.setColorAt(j,shade(col,t,i,tu+tv))}
-   }else{const o=t===5?[5.4,3.0,6.1]:t===6?[3.2,2.5,5.2]:t>2?[3.6,2.6,6.4]:[3.9,3.2,6.6];const low=d>(mobile?110:trim?128:190),m=low?tiny:far,j=low?w++:f++;set(m,j,u,o[2]*q,-v,o[0]*q,o[1]*q,o[0]*q,r);m.setColorAt(j,shade(col,t,-1,tu+tv))}
+   }else{const o=t===5?[5.4,3.0,6.1]:t===6?[3.2,2.5,5.2]:t>2?[3.6,2.6,6.4]:[3.9,3.2,6.6];const low=d>(mobile?98:trim?105:165),m=low?tiny:far,j=low?w++:f++;set(m,j,u,o[2]*q,-v,o[0]*q,o[1]*q,o[0]*q,r);m.setColorAt(j,shade(col,t,-1,tu+tv))}
   }
   green.count=a;bloom.count=b;far.count=f;tiny.count=w;stick.count=s;stems.forEach((m,i)=>m.count=n[i])
   for(const m of [green,bloom,far,tiny,stick,...stems]){m.visible=!!m.count;m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}
