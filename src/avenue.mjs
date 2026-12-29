@@ -107,11 +107,50 @@ export function installHud(){
   #hud .mapcorner #mini{height:110px;width:125px}
   #hud .mapcorner{top:14px;left:14px}
  }
+ #hud #law:not(.near) .grab{display:none}
+ #hud #law:not([hidden]){min-width:149px}
+ #hud #law #stars{background:none;padding:0;justify-self:stretch;justify-content:space-between}
+ #hud #law #stars svg{width:17px;height:17px}
+ #hud #law .life{width:100%;background:#ffffff32;height:6px}
+ #hud #duel:not([hidden]){display:grid;gap:5px;width:100%;border-top:1px solid #ffffff35;padding-top:5px}
+ #duel strong{display:flex;white-space:nowrap;align-items:center;gap:5px;color:#fff;font:750 13px/1.3 system-ui}
+ #duel small,.bossIntro small{background:#bb4332;color:white;font:850 10px/1.35 system-ui;padding:2px 4px;letter-spacing:.06em;border-radius:4px}
+ #duel b{margin-left:auto;font:700 11px ui-monospace,monospace}
+ #duel .meter{display:block;overflow:hidden;background:#fff3;border-radius:2px;position:relative;height:7px}
+ #duel .meter:after{content:'';position:absolute;inset:0 49% 0 50%;background:#151b1eaa}
+ #duel i{display:block;width:100%;height:100%;background:#ff995e;transform-origin:left;transition:transform .17s}
+ #duel.enraged i{background:#ff5447}
+ #duel em{font:600 11px/1.3 system-ui;color:#ffe6bd;letter-spacing:.08em}
+ #duel em.open{color:#83ffcc}
+ #hud #pursuit.won{color:#8affce}
+ #challenge{padding:14px;background:#172d30;border-radius:15px;color:#fff;margin-bottom:12px}
+ #challenge .quality{padding:0;background:none;gap:3px;margin-bottom:13px}
+ #challenge button[data-rank]{color:white;min-height:34px;font-size:13px;padding:5px 11px}
+ #challenge button[aria-pressed=true]{color:#172d30;background:#ffd477;font-weight:700}
+ #challenge .bossIntro{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+ #challenge .bossIntro small{color:white}
+ #bossRule{margin-left:auto;font-size:12px;color:#ffde99}
+ #challenge p{font-size:13px;line-height:1.6;margin:5px 0;color:#d2dfdc}
+ #startPursuit{background:#ffda88;color:#1c3032;border-radius:9px;width:100%;margin-top:8px;padding:8px;font-size:14px;font-weight:750}
+ #startPursuit:hover{background:#ffeabc}
+ @media(pointer:coarse),(max-width:520px){
+  #hud #law:not([hidden]){min-width:149px;padding:6px 8px}
+  #hud #law #stars svg{width:14px;height:14px}
+  #hud #duel strong{font-size:12px;gap:3px}
+  .help .copy{padding:15px}
+  .help .quality button,#challenge button[data-rank]{padding-inline:7px}
+ }
+ @media(max-width:560px) and (orientation:portrait){
+  body:not(.air):has(#law:not([hidden])) #toast{left:auto;right:11px;top:clamp(161px,24dvh,205px);transform:none;max-width:calc(100vw - 188px);white-space:normal;padding:8px 11px;line-height:1.45;border-radius:13px}
+ }
+ @media(max-width:820px) and (orientation:landscape) and (pointer:coarse){
+  body:not(.air):has(#law:not([hidden])) #toast{left:284px;top:65px;transform:none;max-width:calc(100vw - 465px);white-space:normal;padding:7px;font-size:11px;line-height:1.35;border-radius:12px}
+ }
  @media(prefers-reduced-motion:reduce){#hud *{animation:none!important}}
  `
  document.head.append(css)
  const jump=id('jump');jump.title='跳跃 · 空格 / C（按住 C 连跳）';jump.querySelector('kbd').textContent='空格';jump.querySelector('span').textContent='跳跃'
- id('law').insertAdjacentHTML('beforeend','<span id="pursuit"></span>')
+ id('law').insertAdjacentHTML('beforeend','<span id="pursuit"></span><section id="duel" hidden><strong><small>BOSS</small>保安队长<b id="bossHP"></b></strong><span class="meter"><i id="bossBar"></i></span><em id="bossPhase"></em></section>')
  for(const b of document.querySelectorAll('#hud .quick button'))if(!b.title)b.title=b.textContent.trim()
 }
 export function updateHud(S,law){
@@ -121,7 +160,24 @@ export function updateHud(S,law){
  const speed=Math.round(Math.abs(S.v||0)*3.6)
  const stamp=id('kmh')
  if(stamp.dataset.actual!==String(speed)){stamp.dataset.actual=speed;stamp.innerHTML='<b id="limit">'+String(speed).padStart(2,'0')+'</b> km/h'}
- const active=law?.crew.filter(n=>n.hp>0&&n.state!=='gone').length||0
- const alert=law?.stars?(law.lost>1.5?'正在脱离追捕':active?'追捕中 · '+active+' 人':'增援途中'):''
- if(id('pursuit').textContent!==alert)id('pursuit').textContent=alert
+ const b=law?.boss,won=law?.phase==='win'
+ let alert=''
+ if(won)alert='挑战成功 · '+law.rules.name
+ else if(law?.phase==='arrival')alert='队长抵达 · '+Math.ceil(law.delay)+' 秒'
+ else if(law?.stars)alert=law.lost>1.5?'正在脱离追捕':b?'':law.rules.name+' · 已击败 '+law.defeated+'/'+law.total
+ const set=(k,t)=>{if(id(k).textContent!==t)id(k).textContent=t}
+ set('pursuit',alert)
+ id('pursuit').classList.toggle('won',!!won)
+ const panel=id('duel')
+ panel.hidden=!b
+ if(!b){
+  if(id('bossHP').textContent){set('bossHP','');set('bossPhase','');id('bossBar').style.transform='scaleX(1)'}
+  return
+ }
+ panel.classList.toggle('enraged',b.rage)
+ set('bossHP',Math.ceil(b.hp)+'/'+b.maxHp)
+ id('bossBar').style.transform='scaleX('+Math.max(0,b.hp/b.maxHp)+')'
+ const status=b.ice>0?'冻结中':b.sw>0?'重击':b.loading>0?'换弹中':b.aim?(b.rage?'三连射':'双连射'):'追击中'
+ set('bossPhase',(b.rage?'二阶段':'一阶段')+' · '+status)
+ id('bossPhase').classList.toggle('open',b.loading>0||b.ice>0)
 }

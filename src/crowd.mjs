@@ -42,7 +42,25 @@ export function crowd({scene,path,block,ground,mobile,racks,stops=[],posts=[]}){
  const go=(n,state)=>{n.state=state;n.t=0},from=n=>{take(n,n.from);n.mixT=0}
  /** off the bicycle, which topples or skids away */
  function unseat(n,vx=0,vy=0,keep=false){if(!n.bike||!n.bike.visible)return null;n.bike.visible=false;n.foot=0;const b=racks?.loose(n.hue,n.x,n.y,n.h,BIKE);n.cart=b;if(b&&!keep){racks.fling(b,vx,vy,n.side)}return b}
+ function captainHit(n,dx,dy,amount){
+  if(n.outAt||n.hp<=0||n.guardT>0)return false
+  n.guardT=.19
+  const half=n.maxHp/2
+  n.hp=max(0,n.hp-min(7,amount))
+  if(n.hp<=0){knock(n,dx,dy,1.18,'guard',.4);return true}
+  if(n.ice>0)thaw(n)
+  flash(n.x,n.y,n.fz+n.tall*.52,1.3)
+  if(!n.rage&&n.hp<=half){
+   n.rage=true;n.burst=0;n.fire=.85;n.kick=0
+   say(n,'第二回合！',1.5)
+   api.onRage?.()
+  }
+  return false
+ }
  function knock(n,dx,dy,power=1,talk='hit',lift=0){
+  if(n.outAt||n.state==='gone')return false
+  if(n.boss&&n.hp>0)return captainHit(n,dx,dy,talk==='blast'?max(1.4,2.5*power):max(1.7,1.65*power))
+
   if(n.snap>0)return;if(n.ice>0)thaw(n)
   if(talk==='hit'&&(n.kind==='guard'||n.role==='law'))talk='guard';else if(talk==='hit'&&n.L.teacher)talk='teachhit'
   const d=hypot(dx,dy)||1,X=dx/d,Y=dy/d;if(n.bike?.visible)unseat(n,X*2.4*power,Y*2.4*power)
@@ -55,10 +73,13 @@ export function crowd({scene,path,block,ground,mobile,racks,stops=[],posts=[]}){
    n.outAt=3.2;n.aim=false;n.sw=0;n.angry=0;n.wave=0;api.onDefeat?.(n)
   }
   n.rag.power=power;say(n,pick(TALK[talk]||TALK.hit,said++),2.3);if(!lift)flash(n.x-X*.22,n.y-Y*.22,ground(n.x,n.y,n.fz)+1.1,.8+power*.5)
+  return true
  }
  const thaw=n=>{n.ice=0;api.onThaw?.(n)}
  /** a blow that does not floor them: they reel, and some of them hit back. kind: jab, hook, body */
  function hurt(n,dx,dy,kind='jab',force=1){
+  if(n.outAt||n.state==='gone')return false
+  if(n.boss)return captainHit(n,dx,dy,force)
   const d=hypot(dx,dy)||1;n.hp-=force;if(n.hp<=0||n.bike?.visible){knock(n,dx,dy,1.05+.2*force);return true}
   if(n.state!=='reel')from(n);go(n,'reel');n.rx=dx/d;n.ry=dy/d;n.rk=kind;n.wait=0;n.tw=wrap(atan2(-dx,-dy)-n.h);flash(n.x-n.rx*.2,n.y-n.ry*.2,ground(n.x,n.y,n.fz)+(kind==='body'?.95:1.34),.62);if(n.sayT<.6||rnd()<.4)say(n,pick(n.kind==='guard'?TALK.guard:n.L.teacher?TALK.teachhit:TALK.reel,said++),1.2);return false
  }
@@ -117,8 +138,8 @@ export function crowd({scene,path,block,ground,mobile,racks,stops=[],posts=[]}){
   /** those on their feet inside R */
   around:(x,y,R)=>list.filter(n=>solid(n)&&!(n.snap>0)&&n.state!=='up'&&hypot(n.x-x,n.y-y)<R).sort((a,b)=>a.d-b.d),
   /** gone in a cloud of dust, back after a while */
-  dust(n){if(n.bike?.visible)unseat(n);n.carry(false);n.snap=SNAP;n.mesh.material=dusty;n.soot=false;say(n,pick(TALK.dust,said++),1.3)},
-  freeze(n,t=5){if(n.bike?.visible)unseat(n,0,0,true);n.ice=t},
+  dust(n){if(n.boss)return captainHit(n,0,1,3);if(n.bike?.visible)unseat(n);n.carry(false);n.snap=SNAP;n.mesh.material=dusty;n.soot=false;say(n,pick(TALK.dust,said++),1.3)},
+  freeze(n,t=5){if(n.boss){if(n.iceLock>0)return;n.iceLock=4;t=min(t,.75)}if(n.bike?.visible)unseat(n,0,0,true);n.ice=t},
   icy:()=>list.filter(n=>n.ice>0&&n.outer.visible),
   laugh(n,t=4){if(n.bike?.visible||n.state!=='walk'||n.kind==='guard')return;n.laugh=t+rnd(0,1.2);say(n,pick(TALK.laugh,said++),1.3)},
   /** arms up and jumping */
@@ -132,8 +153,8 @@ export function crowd({scene,path,block,ground,mobile,racks,stops=[],posts=[]}){
     if(n.kind==='block'&&!bang)continue
     const a=path.at(n.s),b=path.at(min(L,n.s+2)),was=n.dir;n.dir=(b[0]-a[0])*dx+(b[1]-a[1])*dy>0?1:-1;if(n.bike&&n.dir!==was)n.off0=n.off=2.35*n.dir;n.run=(bang?4.2:3)+rnd(0,1.8);n.clear=0;n.filmT=0;if(n.sayT<0||rnd()<.5)say(n,pick(TALK.panic,said++),1.8)}},
   /** somebody from the troop appears: role 'law' runs after the visitor, 'owner' after his vehicle, 'away' just runs */
-  hire(o){const n=list.find(n=>n.kind==='extra'&&n.state==='gone')||list.filter(n=>n.kind==='extra'&&n.role!=='law').sort((a,b)=>b.d-a.d)[0];if(!n)return null;{const p=n.wear(o.look||LOOK[n.id%LOOK.length]);for(const k of ['L','build','size','tall','rl'])n[k]=p[k]}dirty(n,false);Object.assign(n,{x:o.x,y:o.y,h:o.h||0,z:0,fz:ground(o.x,o.y),role:o.role,aim:false,car:o.car||null,hp:o.role==='law'?3:3,run:0,angry:0,filmT:0,duck:0,life:0,grab:0,cool:1,sayT:-9,back:null,mixT:1,rag:null});n.g.position.set(0,0,0);go(n,o.role==='law'?'chase':'free');if(o.say)say(n,o.say,2);return n},
-  dismiss(n){n.outAt=n.relief=0;n.aim=false;n.state='gone';n.role=null;n.x=n.y=-9e3;n.outer.visible=false},
+  hire(o){const n=list.find(n=>n.kind==='extra'&&n.state==='gone')||list.filter(n=>n.kind==='extra'&&n.role!=='law').sort((a,b)=>b.d-a.d)[0];if(!n)return null;{const p=n.wear(o.look||LOOK[n.id%LOOK.length]);for(const k of ['L','build','size','tall','rl'])n[k]=p[k]}dirty(n,false);Object.assign(n,{x:o.x,y:o.y,h:o.h||0,z:0,fz:ground(o.x,o.y),role:o.role,car:o.car||null,hp:o.hp??3,maxHp:o.hp??3,boss:!!o.boss,rage:false,guardT:0,iceLock:0,burst:0,loading:0,strafe:1,fire:0,sw:0,aim:false,pistol:null,stalled:0,best:Infinity,see:false,lookT:0,kick:0,outAt:0,relief:0,ice:0,snap:0,done:false,keep:0,jam:0,thT:0,sootT:0,run:0,angry:0,filmT:0,duck:0,life:0,grab:0,cool:1,sayT:-9,back:null,mixT:1,rag:null});n.g.position.set(0,0,0);go(n,o.role==='law'?'chase':'free');if(o.say)say(n,o.say,2);return n},
+  dismiss(n){n.boss=n.rage=false;n.bubble.visible=false;n.rag=n.pistol=null;n.outAt=n.relief=0;n.aim=false;n.state='gone';n.role=null;n.x=n.y=-9e3;n.outer.visible=false},
   /** a fresh start: everybody whole and on his feet */
   calm(){for(const n of list){if(n.kind==='extra'){api.dismiss(n);continue}if(n.bike){n.bike.visible=true;n.cart=null}n.angry=n.run=n.filmT=n.duck=n.snap=n.ice=n.laugh=n.cheer=0;n.z=0;n.outAt=n.relief=0;dirty(n,false);if(n.kind==='guard'){[n.x,n.y]=n.post;n.h=n.face;n.hp=4;n.sw=0;n.aim=false;n.outer.rotation.set(0,PI-n.face,0);pose(n,{})}if(n.state!=='walk'){n.rag=null;n.hp=n.kind==='guard'?4:3;n.shift=0;go(n,'walk')}n.mixT=1}},
   guard(x,y,talk){const n=list.filter(n=>n.kind==='guard'&&n.outer.visible&&n.state==='walk'&&hypot(n.x-x,n.y-y)<16)[0];if(n){say(n,pick(TALK[talk],said++),2);n.wave=talk==='pass'?1.3:0}},
@@ -142,13 +163,14 @@ export function crowd({scene,path,block,ground,mobile,racks,stops=[],posts=[]}){
    env.fleet=p.buses||[]
    const near=[]
    for(const n of list){
+    if(n.boss){n.guardT=max(0,n.guardT-dt);n.iceLock=max(0,n.iceLock-dt)}
     if(n.outAt>0 && (n.outAt-=dt)<=0){
      n.outAt=0;n.rag=null;n.aim=false;n.bubble.visible=false;n.outer.visible=false
      if(n.kind==='guard'){n.relief=4.8;go(n,'gone')}else api.dismiss(n)
     }
     if(n.relief>0&&(n.relief-=dt)<=0)relieve(n,p)
     if(n.state==='gone')continue;n.d=hypot(n.x-p.x,n.y-p.y);if(n.d<(n.kind==='extra'?120:78)&&!p.far)near.push(n);else{n.outer.visible=false;if(n.kind==='extra'&&!p.far&&n.role!=='law')api.dismiss(n);else if(n.bike&&!n.bike.visible&&!p.far&&n.d>90&&(n.foot+=dt)>20&&n.cart!==p.own){racks?.hide(n.cart);n.cart=null;n.bike.visible=true;n.off=n.off0=2.35*n.dir;n.shift=0;const w=place(n.s,n.off);n.x=w[0];n.y=w[1];go(n,'walk')}}}
-   near.sort((a,b)=>(a.kind==='extra'?a.d-60:a.d)-(b.kind==='extra'?b.d-60:b.d))
+   near.sort((a,b)=>(+!!b.boss-+!!a.boss)*1000+(a.kind==='extra'?a.d-60:a.d)-(b.kind==='extra'?b.d-60:b.d))
    // nobody stands inside anybody else: the later one gives way, sideways as far as there is room
    for(let i=0;i<min(near.length,20);i++){const n=near[i];if(!solid(n)&&i>0||n.state==='down'||n.state==='fly')continue;for(let j=i+1;j<min(near.length,20);j++){const m=near[j];if(!solid(m)||abs(m.x-n.x)>.7||abs(m.y-n.y)>.7)continue;const w=(n.bike?.visible||m.bike?.visible)?.72:.56,dx=m.x-n.x,dy=m.y-n.y,d=hypot(dx,dy);if(d>=w)continue;const a=d>.01?atan2(dx,dy):m.id,g=(w-d)*min(1,dt*14);
      for(const [o,k] of [[m,1],[n,-1]]){if(k<0&&hypot(m.x-n.x,m.y-n.y)>=w-.02)break;for(const t of [0,.7,-.7,1.4,-1.4]){const x=o.x+sin(a+t)*g*k,y=o.y+cos(a+t)*g*k;if(!block(x,y,.26,false,o.fz)&&hypot(x-p.x,y-p.y)>.55){const s=o.state==='walk'&&o.kind!=='guard'&&o.kind!=='extra';if(s){const c=place(o.s,0);o.shift+=(x-o.x)*cos(c[2])-(y-o.y)*sin(c[2])}o.x=x;o.y=y;break}}}}}
@@ -222,14 +244,25 @@ export function crowd({scene,path,block,ground,mobile,racks,stops=[],posts=[]}){
       else{if(!n.done){n.done=true;say(n,pick(TALK.tired,said++),2.4)}face=n.d<14?atan2(dx,dy):n.h;P={arm:[-.55,-.6],elbow:[-1.75,-1.7],out:[.5,.5],bend:.1+.03*sin(n.t*4)};if(n.life>45&&n.d>30)return api.dismiss(n)}
      }else if(n.sw>0){ // the blow itself, announced by a wide swing
       n.sw-=dt;const k=1-n.sw/.62,o=k<.62?-ease(k/.62):k<.78?ease((k-.62)/.16)*2-1:1-ease((k-.78)/.22);face=n.h;fast=0
-      P=law?{arm:[-1.4,-1.4],elbow:[-.3,-.3],out:[-.1,-.1],bend:.35,leg:[.35,-.35],knee:[.2,.3]}:{twist:.75*o,bend:.12+.12*o,arm:[-.9-.0*o,o<0?-.4+.9*o:-1.62*o-.2],elbow:[-1.7,o<0?-1.5:-1.6+1.5*o],out:[.2,.35-.3*max(0,o)],leg:[.3,-.3],knee:[.25,.3],y:.67}
-      if(!n.struck&&k>.72){n.struck=true;if(n.d<1.45&&p.foot)p.hit?.(n,sin(n.h),cos(n.h))}
-      if(n.sw<=0){n.cool=.75+rnd(0,.6);from(n)}
+      P=law&&!n.boss?{arm:[-1.4,-1.4],elbow:[-.3,-.3],out:[-.1,-.1],bend:.35,leg:[.35,-.35],knee:[.2,.3]}:{twist:.75*o,bend:.12+.12*o,arm:[-.9-.0*o,o<0?-.4+.9*o:-1.62*o-.2],elbow:[-1.7,o<0?-1.5:-1.6+1.5*o],out:[.2,.35-.3*max(0,o)],leg:[.3,-.3],knee:[.25,.3],y:.67}
+      if(!n.struck&&k>.72){n.struck=true;if(n.d<(n.boss?1.78:1.45)&&p.foot&&(!n.boss||!p.airborne&&abs(wrap(atan2(dx,dy)-n.h))<1.22))p.hit?.(n,sin(n.h),cos(n.h))}
+      if(n.sw<=0){n.cool=n.boss?(n.rage?.52:.82):.75+rnd(0,.6);from(n)}
+     }else if(n.boss&&p.foot&&n.d<1.5&&n.cool<=0){
+      n.sw=.62;n.struck=false;n.aim=false;face=atan2(dx,dy);from(n)
+     }else if(n.boss&&n.loading>0&&n.d>1.8&&!p.gone){
+      // Reposition during the break instead of sprinting all the way into melee.
+      face=atan2(dx,dy);fast=10
+      const side=n.strafe||1,stride=(n.rage?2.15:1.45)*dt
+      const h=face+side*(n.d>12?.92:n.d<5?2.05:1.43)
+      const x=n.x+sin(h)*stride,y=n.y+cos(h)*stride
+      if(block(x,y,.43,false,n.fz))n.strafe=-side
+      else {n.x=x;n.y=y;n.fz=ground(x,y,n.fz)}
+      P={bend:.13,twist:.15*side,nod:.25,arm:[-.82,-.65],elbow:[-1.2,-1.12],out:[.12,.1]}
      }else if(law&&n.aim){ // stands and takes aim, a step back if it gets too close
       face=atan2(dx,dy);fast=13;P={y:.672,bend:.05-.10*(n.kick||0),twist:0,nod:.02,leg:[.26,-.24],knee:[.16,.18],arm:[-1.4,-1.4],elbow:[-.2,-.2],out:[0,0]};if(n.d<3.2){const s=sin(n.h+PI),c=cos(n.h+PI),x=n.x+s*1.1*dt,y=n.y+c*1.1*dt;if(!block(x,y,.3,false,n.fz)){n.x=x;n.y=y}}
      }else{
-      const near_=law?.95:1.1,v=law?(p.pace||4.5):3.3;if(n.d>near_){const ok=p.gone?false:roam(n,p.x,p.y,min(v,1.1+n.d*1.8),dt);if(ok)face=n.go;else if(p.gone){face=atan2(dx,dy)}if(n.d>2.2&&n.sayT<-2.2&&!p.gone)say(n,pick(law?TALK.law:TALK.fight,said++),1.5);n.grab=max(0,(n.grab||0)-dt*1.5)}
-      else{face=atan2(dx,dy);fast=11;P={bend:.1,arm:[-.95,-.95],elbow:[-1.75,-1.75],out:[.15,.15],leg:[.22,-.22],knee:[.18,.22],y:.675};if(law){P={bend:.2,arm:[-1.35,-1.35],elbow:[-.35,-.35],out:[-.08,-.08],leg:[.25,-.25],knee:[.2,.25]};if(p.foot)p.seize?.(n,dt)}else if(n.cool<0&&p.foot){n.sw=.62;n.struck=false;from(n);if(rnd()<.6)say(n,pick(TALK.fight,said++),1)}}
+      const near_=law?.95:1.1,v=law?(p.pace||4.5)*(n.boss?(n.rage?1.32:1.13):1):3.3;if(n.d>near_){const ok=p.gone?false:roam(n,p.x,p.y,min(v,1.1+n.d*1.8),dt);if(ok)face=n.go;else if(p.gone){face=atan2(dx,dy)}if(n.d>2.2&&n.sayT<-2.2&&!p.gone)say(n,pick(law?TALK.law:TALK.fight,said++),1.5);n.grab=max(0,(n.grab||0)-dt*1.5)}
+      else{face=atan2(dx,dy);fast=11;P={bend:.1,arm:[-.95,-.95],elbow:[-1.75,-1.75],out:[.15,.15],leg:[.22,-.22],knee:[.18,.22],y:.675};if(law){P={bend:.2,arm:[-1.35,-1.35],elbow:[-.35,-.35],out:[-.08,-.08],leg:[.25,-.25],knee:[.2,.25]};if(p.foot&&!n.boss)p.seize?.(n,dt)}else if(n.cool<0&&p.foot){n.sw=.62;n.struck=false;from(n);if(rnd()<.6)say(n,pick(TALK.fight,said++),1)}}
       if(!law&&(n.angry<=0||n.d>11)){n.clear=n.kind==='block'?20:0;n.hp=4;if(n.kind==='guard')go(n,'walk');else go(n,rejoin(n)>3.2?'back':'walk')}
      }
     }else if(n.state==='back'){ // walks round the houses back to the road

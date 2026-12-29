@@ -1,3 +1,4 @@
+import {options as pursuitOptions,describe as describeRank,rankOf} from './pursuit.mjs'
 import {horizon} from './skyline.mjs'
 import React from 'react'
 import {installHud,updateHud} from './avenue.mjs'
@@ -340,7 +341,7 @@ async function startup(){
   people=crowd({scene:group,path,block:yard,ground:outdoors,mobile,racks,stops:gate.stops,posts:gate.list.filter(g=>!g.quiet).map(g=>{let p=g.post;for(const [u,v] of [[8.3,-2.7],[7.6,-3.4],[-8,-3],[6.5,-3.4]]){const q=g.wx(u,v);if(!yard(...q,.4)){p=q;break}}return [...p,-g.a]})})
   birds=swans({scene:group,water:data.water,bridges:data.bridges,mobile})
   const ray=(x,y,z,u,v,w,far)=>{const h=cast(solids(),tmp3.set(x,z,-y),new T.Vector3(u,w,-v),.004,far);return h?{d:h.distance}:null},trunk=(x,y,u,v,far)=>{let m=0;for(const t of data.trees){if(t.off)continue;const dx=t[0]-x,dy=t[1]-y,k=dx*u+dy*v;if(k<.8||k>far||Math.abs(dx*v-dy*u)>.24)continue;if(!m||k<m)m=k}return m}
-  fx=particles(group);town=street({ray,trunk,high:()=>K.H,struck,sub,S,scene:group,people,coach,racks,rk,wheel,block:yard,ground:outdoors,path,mobile,msg,hud:HUD,tone,noise,thud,blast,wallBy,bust,advance,mount,getIn:takeWheel,border,screech,squeal,siren,ram:(x,y,h)=>felled.ram(x,y,h),disarm:()=>{S.armed=false;$('aim').hidden=true},pace:()=>pace()[1],now:()=>clockNow,weather:()=>weather?.amount||{wet:0,snow:0},eye:()=>camera.position.y,
+  fx=particles(group);town=street({level:rankOf(kept('rank',1)),ray,trunk,high:()=>K.H,struck,sub,S,scene:group,people,coach,racks,rk,wheel,block:yard,ground:outdoors,path,mobile,msg,hud:HUD,tone,noise,thud,blast,wallBy,bust,advance,mount,getIn:takeWheel,border,screech,squeal,siren,ram:(x,y,h)=>felled.ram(x,y,h),disarm:()=>{S.armed=false;$('aim').hidden=true},pace:()=>pace()[1],now:()=>clockNow,weather:()=>weather?.amount||{wet:0,snow:0},eye:()=>camera.position.y,
    turn:(a,dt)=>{avatar.rotation.y+=wrap(pi-a-avatar.rotation.y)*(1-Math.exp(-16*dt))},face:a=>{avatar.rotation.y=pi-a},follow:turnWith,gates:b=>{for(const g of gate.list)if(Math.hypot(g.x-b.x,g.y-b.y)<15)busWay.open(g,b)}});
   game=play({S,scene,mobile,keep,kept,msg,panel,close,info,pic,shots,views,hud:HUD,tone,noise,air,sub,thud,path,block:yard,ground:outdoors,roof:kite.roof,stops:data.bus.stops,people,fx,town,avatar,looks:LOOKS,me,advance,facing,forecast,emote,acting:()=>!!moves.now,stage,unstage,shadow,loaded:y=>!!active[region(y)],night:()=>!!weather?.S.night,
    line:s=>{const a=coach.at(s%coach.length),b=coach.at((s+2)%coach.length);return [a[0],a[1],Math.atan2(b[0]-a[0],b[1]-a[1])]},headroom,ram:(x,y,h)=>felled.ram(x,y,h),say:s=>voice.say(s,1.8),turn:a=>{avatar.rotation.y=pi-a},wink:()=>{const f=$('flash');f.style.background='#fff';f.animate([{opacity:.85},{opacity:0}],{duration:620,easing:'ease-out'})},
@@ -747,7 +748,7 @@ function strike(dt){
  if(!p.done&&p.t>p.at){
   p.done=true;const s=Math.sin(p.dir),c=Math.cos(p.dir),n=!S.room&&S.fl<3&&people.front(S.x,S.y,p.dir,S.bike?2.1:1.75,1.05)
   if(n){if(p.kind==='fly'){p.landed=true;S.landT=.85;S.vx*=.2;S.vy*=.2}
-   const law=n.kind==='guard'||n.role==='law',big=p.kind==='upper'||p.kind==='fly',down=S.bike?(people.knock(n,s,c,1.1),true):big?(people.knock(n,s,c,p.kind==='fly'?1.8:1.3,'hit',p.kind==='upper'?1.6:.3),true):people.hurt(n,s,c,p.kind==='kick'?'body':p.kind,p.kind==='kick'?1.3:1)
+   const law=n.kind==='guard'||n.role==='law',big=p.kind==='upper'||p.kind==='fly',down=S.bike?people.knock(n,s,c,1.1):big?people.knock(n,s,c,p.kind==='fly'?1.8:1.3,'hit',p.kind==='upper'?1.6:.3):people.hurt(n,s,c,p.kind==='kick'?'body':p.kind,p.kind==='kick'?1.3:1)
    birds.startle(S.x,S.y,12);S.shake=down?.75:.42;S.hold=down?.085:.05;if(down)S.slow=.22;thud(down?1.25:p.kind==='jab'?.85:1.05);if(down)sub(120,42,.22,.5);noise(.06,.16,2200,500);people.scare(S.x,S.y,down?11:8);town.heat(law?.9:down?.5:.25)
    if(!S.told){S.told=true;msg('连按出拳：直拳、勾拳、正踢、上勾拳 · 跑起来出拳是飞踢')}}
  }
@@ -803,7 +804,7 @@ function mount(b){ // on a bicycle somebody was just pulled off
 }
 /** somebody hits back */
 function hit(n,s,c){
- if(S.fall||S.down||S.drive)return;S.hp-=n.role==='law'?11:9;S.hurtAt=clockNow;S.hold=.04;S.shake=Math.max(S.shake,.6);thud(.8);people.flash(S.x-s*.2,S.y-c*.2,S.gh+K.H*.7,.7);S.reel={t:0,a:Math.atan2(s,c)};advance(s*.3,c*.3,.3)
+ if(S.fall||S.down||S.drive)return;S.hp-=n.role==='law'?Math.round(town.law.rules.damage*(n.boss?(n.rage?21:17):11)):9;S.hurtAt=clockNow;S.hold=.04;S.shake=Math.max(S.shake,.6);thud(.8);people.flash(S.x-s*.2,S.y-c*.2,S.gh+K.H*.7,.7);S.reel={t:0,a:Math.atan2(s,c)};advance(s*.3,c*.3,.3)
  $('hurt').animate([{opacity:.85},{opacity:0}],{duration:420,easing:'ease-out'});if(S.hp<=0)bust('beaten')
 }
 /** hit by a guard's bullet: stars and a stagger, and in the end he lies down */
@@ -921,12 +922,12 @@ function fire(){
  camera.getWorldDirection(dir3);const start=camera.position,from=seen3.set(...muzzle()),skip=from.distanceTo(start)*(S.view===1?0:.9)
  let hit=probe(start,dir3,skip,170),to=hit?hit.point.clone():start.clone().addScaledVector(dir3,150)
  // somebody under the crosshair counts even when the wall behind them is what the ray finds
- let bd=hit?.distance??150;for(const n of people.list){if(!n.outer.visible)continue;const v=new T.Vector3(n.x,n.z+.85,-n.y),k=raycast.ray.distanceToPoint(v),d=v.distanceTo(start);if(k<.75&&d>skip&&d<bd){bd=d;to=v}}
+ let bd=hit?.distance??150;for(const n of people.list){if(!n.outer.visible||n.outAt)continue;const v=new T.Vector3(n.x,n.outer.position.y+(n.boss?n.tall*.48:.85),-n.y),k=raycast.ray.distanceToPoint(v),d=v.distanceTo(start);if(k<(n.boss?1:.75)&&d>skip&&d<bd){bd=d;to=v}}
  for(const n of game.aims()){const v=new T.Vector3(n.x,n.z,-n.y),k=raycast.ray.distanceToPoint(v),d=v.distanceTo(start);if(k<1.05&&d>skip&&d<bd+2){bd=d;to=v}}
  const d=to.clone().sub(from),len=d.length();hit=probe(from,d.normalize(),0,len+.5);if(hit)to=hit.point.clone()
  const wall=hit&&breakable(hit)?{to,n:hit.face.normal.clone().multiplyScalar(hit.face.normal.dot(d)>0?-1:1)}:null
  if(window.jmu)jmu.aimed={hit:hit&&{d:+hit.distance.toFixed(1),p:hit.point.toArray().map(v=>+v.toFixed(1)),n:hit.face.normal.toArray().map(v=>+v.toFixed(2)),kind:hit.object.geometry.attributes.kind?.getX(hit.face.a)},wall:!!wall}
- rk.launch(from.clone(),to,(x,y,z)=>people.list.some(n=>n.outer.visible&&n.state!=='fly'&&Math.hypot(n.x-x,n.y+z)<.55&&y-n.z<1.8)||game.aims().some(n=>Math.hypot(n.x-x,n.y+z,n.z-y)<.9)||coach.hit(x,-z,y)||y<5.2&&block.what(x,-z,.06,y)==='tree',(x,y,z)=>blast(x,y,z,wall&&Math.hypot(wall.to.x-x,wall.to.y-y,wall.to.z-z)<.5?wall:null))
+ rk.launch(from.clone(),to,(x,y,z)=>people.list.some(n=>n.outer.visible&&n.state!=='fly'&&!n.outAt&&Math.hypot(n.x-x,n.y+z)<(n.boss?.67:.55)&&y>=n.outer.position.y-.08&&y-n.outer.position.y<(n.boss?n.tall:1.8))||game.aims().some(n=>Math.hypot(n.x-x,n.y+z,n.z-y)<.9)||coach.hit(x,-z,y)||y<5.2&&block.what(x,-z,.06,y)==='tree',(x,y,z)=>blast(x,y,z,wall&&Math.hypot(wall.to.x-x,wall.to.y-y,wall.to.z-z)<.5?wall:null))
  S.shake=Math.max(S.shake,.55)
  air(.05,.9,7000,3000);air(.42,.55,3400,260);sub(170,52,.26,.5);people.guard(S.x,S.y,'armed')
 }
@@ -1082,7 +1083,7 @@ function tick(t,dt){
  birds.update(step,t,{x:fx_,y:fy_,far:high});fx.update(step);rk.update(step);racks.update(step,{x:fx_,y:fy_,far:high})
  rolls.update(step,{x:fx_,y:fy_,far:high});wreck.update(x,y,camera);felled.update(step);if(live)still(()=>{hopOn(step);emoting(step)})
  {const e=gate.update(step,{x:up?fx_:S.fly?9e4:x,y:fy_,live:live&&!S.bus&&!S.drive&&(!up||trk),bike:S.bike,speed:S.v,auto:!!S.auto,meters:S.meters,far:high,out:outward});if(e==='out'){tone(1320,1330,.1,.06);msg('出校免刷 · 闸机已打开')}else if(e==='auto'){tone(1320,1330,.1,.06);msg('自动刷脸 · 已放行')}}
- if(live)people.update(step,{x:up?fx_:S.fly?.z>2.2?9e4:x,y:fy_,buses:coach.list,drive:S.drive,own:S.own,foot:S.fl<3&&!S.drive&&!S.bus&&!S.fall&&!S.swim&&!S.fly&&!S.scan&&!S.down&&!S.room&&(!up||trk),gone:!!(S.fl>=3||S.fly||S.room||S.swim||S.bus||up&&!trk),pace:4.7+.32*town.law.stars,hit,seize:town.seize,thump:(n,k)=>{const v=k*clamp(1-n.d/26,0,1);if(v>.04){sub(105,40,.14,.55*v);noise(.07,.14*v,900,200);if(n.d<20&&S.view!==1||n.d<8)fx.dust(n.x,n.y,outdoors(n.x,n.y)+.05,2,.45)}},armed:S.armed,waiting:!!S.ask?.gate,hush:!!S.down,yaw:S.bike||S.auto||S.bus||S.drive?S.head:facing(),speed:S.v,bike:S.bike&&!S.fall,auto:!!S.auto,far:high})
+ if(live)people.update(step,{x:up?fx_:S.fly?.z>2.2?9e4:x,y:fy_,buses:coach.list,drive:S.drive,own:S.own,airborne:(S.air?.h||0)>.36,foot:S.fl<3&&!S.drive&&!S.bus&&!S.fall&&!S.swim&&!S.fly&&!S.scan&&!S.down&&!S.room&&(!up||trk),gone:!!(S.fl>=3||S.fly||S.room||S.swim||S.bus||up&&!trk),pace:(4.7+.32*town.law.stars)*town.law.rules.speed,hit,seize:town.seize,thump:(n,k)=>{const v=k*clamp(1-n.d/26,0,1);if(v>.04){sub(105,40,.14,.55*v);noise(.07,.14*v,900,200);if(n.d<20&&S.view!==1||n.d<8)fx.dust(n.x,n.y,outdoors(n.x,n.y)+.05,2,.45)}},armed:S.armed,waiting:!!S.ask?.gate,hush:!!S.down,yaw:S.bike||S.auto||S.bus||S.drive?S.head:facing(),speed:S.v,bike:S.bike&&!S.fall,auto:!!S.auto,far:high})
  if(live)town.place(step)
  // In third person the camera keeps one place behind the frog: no shaking, leaning, zooming or side steps. Only a real wall brings it closer;
  // trunks, posts, columns and leaves in between are thinned out in the shader instead.
@@ -1259,7 +1260,7 @@ function HUD(){
 const KM=(path.length/1000).toFixed(2);document.querySelectorAll('.km').forEach(q=>q.textContent=KM)
 let starred=''
 function wanted(){ // stars while the guards are after him, a bar while he is hurt
- const l=town?.law;if(!l)return;const show=l.stars>0||S.hp<99,k=l.stars+'|'+Math.round(S.hp)+'|'+(l.lost>1.5)+'|'+show;$('law').classList.toggle('near',l.grab>.05);$('grab').style.width=clamp(l.grab,0,1)*100+'%'
+ const l=town?.law;if(!l)return;const show=l.stars>0||l.phase==='win'||S.hp<99,k=l.stars+'|'+Math.round(S.hp)+'|'+(l.lost>1.5)+'|'+show;$('law').classList.toggle('near',l.grab>.05);$('grab').style.width=clamp(l.grab,0,1)*100+'%'
  if(k===starred)return;starred=k;$('law').hidden=!show;$('stars').hidden=!l.stars;$('stars').innerHTML=[1,2,3,4,5].map(i=>'<svg viewBox="0 0 24 24" class="'+(i<=l.stars?'on':'')+'" aria-hidden="true"><path d="M12 2.4l2.9 6.2 6.7.8-5 4.6 1.4 6.7L12 17.300l-6 3.400 1.400-6.700-5-4.600 6.700-.8z"/></svg>').join('');$('stars').classList.toggle('lost',l.lost>1.5);$('stars').setAttribute('aria-label','保安追捕 '+l.stars+' 星');$('life').style.width=Math.max(0,S.hp)+'%';$('life').parentElement.hidden=S.hp>=99
 }
 /** he sits in the vehicle's own frame, so that he rolls and jumps with it */
@@ -1323,6 +1324,10 @@ function tabs(){
 }
 function help(){
  panel('help','漫游指南','<div class="copy"><div class="quality"><b>画质</b>'+[['auto','自适应'],['fine','高清'],['quick','流畅']].map(([k,n])=>'<button data-quality="'+k+'" aria-pressed="'+(fine?.mode===k)+'">'+n+'</button>').join('')+'</div>'+[['移动 / 临时冲刺','W A S D / 按住 Shift'],['调节速度（五档）','1 – 5，或 − / +'],['过校门闸机','E 刷脸 / Q 刷卡'],['骑路边的单车 / 下车','F（走到车旁）'],['坐小白公交 / 下车','T（停车点叫车，路边招手）'],['响铃或按喇叭，请前面的人让开','R（骑车或坐车时）'],['打架','J 连按：直拳、勾拳、正踢、上勾拳；跑动中是飞踢'],['扔炸弹','Z：点一下近抛，按住看抛物线再松手，三秒后爆炸'],['抢小白 / 抢单车','Y（靠近小白公交或骑车的人，把人拉下来）'],['开小白','W 油门、S 刹车倒车、A D 转向、空格手刹漂移、R 喇叭、F 下车'],['甩掉保安','星星亮起就会被追，跑远躲一会儿就灭'],['保安掏枪了','停手站住就不会开枪；要跑就躲到楼、车、树后面，血量见底会倒地重来'],['扛起 / 收起火箭筒','G，单击或 J 开炮，每栋楼都能炸，回首页再进来就复原'],['走跳 / 助跑跳 / 翻越矮栏','方向键或 WASD + 空格，按住 C 连跳'],['下水 / 上岸','走进水里就下水，松手会自己游回岸边'],['做动作','H，再按 1 – 8；6、7 直接做当前形象的专属动作'],['换形象','O，奶蛙、哪吒、敖丙、灭霸、牛来、奶龙随时切换'],['形象技能','X，每个形象一个：弹跳、风火轮、冰封、响指、冲撞、笑声'],['校园活动','K：每日任务、闯关、集章册、商店和背包'],['拍照模式','L：滤镜、焦段、明信片，空格按快门'],['跟人打招呼','I（走到人旁边）'],['隐藏 / 显示界面','U'],['一直飞','动作里选“中国人能飞”：W A S D 飞，空格上升、C 下降，H 落地'],['进楼 / 出楼','走到门口就进，走出门就出（或按 E）'],['二楼连廊','吕振万楼、尚大楼、庄汉水楼内点「楼层直达」，选目的地后沿连廊走'],['拉开 / 放下教学楼铁门','E（走到门前）'],['看向四周 / 调整距离','按住拖动 / 滚轮'],['第一、三人称 / 无人机航拍','V / B'],['无人机：前后左右 / 升降 / 转向',mobile?'右摇杆 / 左摇杆上下 / 左摇杆左右':'W A S D / 空格、C 或 ↑ ↓ / Q、E 或 ← →'],['无人机：转镜头 / 变焦',mobile?'拖动画面 / 双指':'拖动画面 / 滚轮'],['无人机：挡位 / 返航 / 降落',mobile?'顶部和左侧按钮':'1 2 3 / H / G'],['无人机：跟拍 / 短片 / 拍照 / 录像',mobile?'左侧和右侧按钮':'T / K / L / R'],['校园地图 / 关闭浮窗','M / Esc'],['让纸飞机带路','地图左下角选“纸飞机带路”，再点地标'],['换季节、天气、昼夜',mobile?'点右上角的天气标签':'右上角的标签'],['地标资料','点击地标或左上地名'],['音效开关 / 显示性能','N / P']].map(([a,b])=>'<div class="row"><span>'+a+'</span><b>'+b+'</b></div>').join('')+'<p>骑车时 W 加速、S 刹车、A D 转向，骑快了撞到人、树、楼或没开的闸机会摔倒。单车只能从路边的停车点骑（地图上的蓝点），操场和球场不能骑进去。小白公交绕两个校区跑一圈，在停车点按 T 叫车，车停稳后再按 T 上车，坐在车上可以用 −/+ 调车速，随时能下。进校要刷脸或刷卡，出校自动放行。滚轮一直拉近会自然进入第一人称。手机用左下摇杆移动，右侧按钮调速、骑车、出拳和开火，空白处滑动转向，双指缩放。自动导览时使用方向键或摇杆可接管。</p><small>主要楼名题字按实景照片和视频描摹，其余名牌用同一款行楷补出。走到楼门口就能进去：部分场馆的内部参考了实景，其余按常见布局推测。颜色、铺装和夜景灯光参照实景照片，照片里看不到的地方按同类建筑推断。地理数据 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap 贡献者</a>。</small></div>')
+ const level=town?.law.level??rankOf(kept('rank',1)),started=!!town&&town.law.phase!=='idle'
+ const enabled=town?.law.on&&!S.home&&!S.room&&!S.bike&&!S.drive&&!S.bus&&!S.fly&&!S.swim&&S.view!==2&&S.fl<3&&!S.down
+ $('content').querySelector('.quality').insertAdjacentHTML('afterend',pursuitOptions(level,started,enabled))
+ $('bossRule').textContent=describeRank(level,town?.law.total)
 }
 function photos(){
  panel('shots','取景机位','<div class="shots">'+shots.map((f,i)=>'<button data-to="'+i+'"><img src="'+pic(f)+'" alt=""><span>'+views[i][0]+'</span></button>').join('')+'</div><div class="mapfoot">点一张图，直接去那个取景点。</div>')
@@ -1368,7 +1373,14 @@ function drawMap(canvas,x,y,s,full=false){
  if(coach&&!S.home)for(const b of coach.list){if(b.off_&&!b.live)continue;const u=X(b.x),v=Y(b.y);if(u<-9||v<-9||u>w+9||v>h+9)continue;g.save();g.translate(u,v);g.rotate(b.h);g.fillStyle=b.live?(clockNow*3%1<.5?'#ff6a55':'#5a8bff'):b.dead?'#5b5550':b.car?'#f3d9a8':'#fff';g.strokeStyle=b.live?'#fff':b.car?'#8a6a2f':'#2f6f58';g.lineWidth=2;g.beginPath();b.car?g.roundRect(-3.4,-5.4,6.8,10.8,3):g.roundRect(-4,-7,8,14,3);g.fill();g.stroke();g.restore()}
  if(!full&&town?.law.stars){
   for(const n of people.list)if((n.kind==='guard'||n.role==='law')&&n.outer.visible&&n.hp>0){
-   const u=X(n.x),v=Y(n.y);dot(u,v,7,'#2b1b28');dot(u,v,5,Math.floor(clockNow*3)%2?'#ff6058':'#64b6ff')
+   const u=X(n.x),v=Y(n.y)
+   if(n.boss){
+    g.save();g.translate(u,v);g.rotate(pi/4)
+    g.fillStyle='#411f29';g.fillRect(-10,-10,20,20);g.fillStyle='#ffdd87';g.fillRect(-8,-8,16,16)
+    g.fillStyle='#d62d31';g.fillRect(-6,-6,12,12);g.restore();dot(u,v,2.7,'#fff8df');continue
+   }
+   if(n.kind==='guard'){dot(u,v,5,'#1a3343');dot(u,v,3,'#8fd3ec');continue}
+   dot(u,v,7,'#2b1b28');dot(u,v,5,Math.floor(clockNow*3)%2?'#ff6058':'#64b6ff')
   }
  }
  if(full){
@@ -1633,6 +1645,18 @@ document.addEventListener('click',e=>{
  if(e.target===$('scrim'))return close()
  const b=e.target.closest('button')
  if(!b)return
+ if(b.dataset.rank!=null){
+  const r=rankOf(Number(b.dataset.rank));keep('rank',r);town?.law.change(r)
+  for(const e of document.querySelectorAll('[data-rank]'))e.setAttribute('aria-pressed',e===b)
+  $('bossRule').textContent=describeRank(r,town?.law.total)
+  if(town)updateHud(S,town.law)
+  return
+ }
+ if(b.id==='startPursuit'){
+  close()
+  if(!town?.challenge())msg('请在室外平地步行时开始挑战')
+  return
+ }
  if(b.dataset.quality){keep('quality',b.dataset.quality);fine?.choose(b.dataset.quality);for(const e of document.querySelectorAll('[data-quality]'))e.setAttribute('aria-pressed',e===b);return}
  if(b.id==='jump'&&e.detail&&performance.now()-(S.lastJumpTouch??-1000)<950)return
  if(b.dataset.act)act(b.dataset.act)

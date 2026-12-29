@@ -281,6 +281,19 @@ function make(L,phone){
   put(loft([[.262,.12,.08],[.272,.195,.135],[.305,.222,.163],[.36,.20,.15]],24),L.pants,waist)
   for(const s of [-1,1]){const x=s*HX;put(loft(sm([[.355,.075,.10],[.315,.106,.150],[.25,.117,.150],[.16,.117,.138],[.074,.117,.140],[.070,.09,.11]].map(q=>[...q,0,x]),2),24),L.pants,legs(s));const g=egg(0,.0,0,.112,.088,.150,18),p=g.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,max(0,p.getY(i)));g.computeVertexNormals();g.translate(x,0,.038);put(g,0x101113,pick(s,'shin'))}
   body([[.298,.2,.16],[.30,.264,.202],[.34,.264,.202],[.42,.256,.196],[.50,.245,.186],[.56,.232,.172],[.598,.215,.158],[.63,.170,.132],[.655,.115,.098],[.672,.08,.075],[.675,.06,.06]],40,2.1,.28,.68)
+  if(L.captain){
+   // Garnet collar, brass-edged cuirass and gold chevrons, skinned with the
+   // uniform so distant and close versions still share a single draw.
+   const gold=0xffbf52,ruby=0xa72c26
+   put(loft([[.331,.264,.208],[.35,.276,.213],[.44,.271,.209],[.55,.251,.193],[.591,.234,.173]],32),0x243043,waist)
+   put(loft([[.332,.277,.214],[.354,.277,.215]],32),gold,waist)
+   put(loft([[.584,.246,.183],[.628,.196,.165],[.655,.156,.144]],32),ruby,B.spine)
+   for(const s of [-1,1]){
+    put(egg(.23*s,.602,0,.087,.056,.106,14),0x84261f,pick(s,'arm'))
+    for(const h of [.605,.618])put(rod([.193*s,h,.096],[.271*s,h-.01,.089],.006,.006,6),gold,pick(s,'arm'))
+    for(const h of [.458,.510])put(rod([0,h,.218],[.092*s,h+.046,.194],.013,.013,7),gold,B.spine)
+   }
+  }
  }else if(!teach){
   const R=girl?{hip:.108,d:.078}:{hip:.112,d:.086};put(loft(sm([[.655,R.hip*.55,R.d*.5],[.672,R.hip*.80,R.d*.72],[.70,R.hip*.965,R.d*.93,-.002],[.75,R.hip,R.d*.98,-.002],[.80,R.hip*.92,R.d*.94],[.84,R.hip*.86,R.d*.9]],2),28),0xffffff,waist,around(L.legs,.04,.72,(x,z)=>atan2(z,abs(x)-HX)))
   for(const s of [-1,1]){const x=s*HX,cuffed=L.wear==='jacket',w=girl?.0535:.0605
@@ -369,8 +382,8 @@ function heads(L,b,put){
  if(guard){ // short hair round the back, and the big peaked cap: higher in front than behind
   put(cap(b,h,w*1.02,d*1.0,a=>a<1.05?.99:a<1.34?lerp(.72,.05,(a-1.05)/.29):lerp(.05,-.50,ease((a-1.85)/.6)),1.045,60,14),L.hair,H)
   const Y=cy+.172,lift=q=>{const p=q.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i),z=p.getZ(i);p.setY(i,y+max(0,y-.045)*(.55*z/.34))}q.computeVertexNormals();return q},tilt=q=>{q.rotateX(-.04);q.translate(0,Y,-.004);return q},R=(l,n=44)=>tilt(loft(l,n))
-  put(R([[-.012,.270,.262],[-.006,.287,.278],[.052,.290,.281],[.054,.27,.262]]),0x0e0f12,H);put(R([[.004,.288,.279],[.005,.2925,.2835],[.036,.2935,.2845],[.037,.288,.279]]),SKY,H)
-  const dome=sm([[.050,.288,.279,0],[.078,.312,.304,.004],[.112,.345,.336,.009],[.142,.360,.353,.010],[.172,.350,.345,.006],[.204,.305,.306,-.002],[.228,.215,.220,-.008],[.240,.10,.10,-.010],[.242,.01,.01,-.010]],4);put(tilt(lift(loft(dome,48))),POLICE,H);put(tilt(lift(pipe(Array.from({length:32},(_,i)=>{const a=i/32*2*PI,[x,z]=surf(dome,a,.142,2);return [x,.142,z]}),.0065,72,6,true))),shade(POLICE,.70),H)
+  put(R([[-.012,.270,.262],[-.006,.287,.278],[.052,.290,.281],[.054,.27,.262]]),0x0e0f12,H);put(R([[.004,.288,.279],[.005,.2925,.2835],[.036,.2935,.2845],[.037,.288,.279]]),L.captain?0xffbd51:SKY,H)
+  const dome=sm([[.050,.288,.279,0],[.078,.312,.304,.004],[.112,.345,.336,.009],[.142,.360,.353,.010],[.172,.350,.345,.006],[.204,.305,.306,-.002],[.228,.215,.220,-.008],[.240,.10,.10,-.010],[.242,.01,.01,-.010]],4);put(tilt(lift(loft(dome,48))),L.captain?0x842120:POLICE,H);put(tilt(lift(pipe(Array.from({length:32},(_,i)=>{const a=i/32*2*PI,[x,z]=surf(dome,a,.142,2);return [x,.142,z]}),.0065,72,6,true))),L.captain?0xffc563:shade(POLICE,.70),H)
   const v=cloth2((s,t,e)=>{const a=lerp(-1.22,1.22,s),k=t*(.125*cos(a*.95)+.010);return [sin(a)*(.289+k*.70),.004-k*.62-(e?.009:0),cos(a)*(.280+k)]},30,5);put(tilt(v),0x0b0b0d,H)
   {const g=new T.PlaneGeometry(1,1,10,8),p=g.attributes.position;for(let i=0;i<p.count;i++){const u=p.getX(i),v=p.getY(i),y=.108+v*.100,a=u*.44,[x,z]=surf(dome,a,max(.05,y),2),k=1+.010/hypot(x,z);p.setXYZ(i,x*k,y,z*k)}g.computeVertexNormals();const q=lift(g),c=q.attributes.position;put(tilt(q),0xffffff,H,(()=>{const f=()=>(x,y,z)=>at_('bits',(3+clamp(atan2(x,z)/.44+.5,.01,.99))/4,1-(0+1-clamp((unlift(y,z)-.108)/.100+.5,.01,.99))/4),unlift=(y,z)=>{const c=cos(.04),s=sin(.04),Y0=y-Y,Z0=z+.004,y1=Y0*c-Z0*s,z1=Y0*s+Z0*c,k=.55*z1/.34;return y1>.045?(y1+.045*k)/(1+k):y1};return f})());void c}
   for(const s of [-1,1])put(tilt(egg(s*.272,.020,.110,.019,.019,.017,14)),0xf1b63c,H)}
