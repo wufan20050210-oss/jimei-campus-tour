@@ -1105,7 +1105,11 @@ function tick(t,dt){
  const cp=Math.cos(look);camera.lookAt(camera.position.x+ls*cp,camera.position.y+Math.sin(look),camera.position.z-lc*cp);if(air)camera.rotateZ(-(air.roll||0)*smooth(bird,.6,1))
  if(S.open>0){const hurry=S.view!==0||S.joy[0]||S.joy[1]||Object.values(S.keys).some(Boolean);S.open=Math.max(0,S.open-dt/(hurry?.55:3.4));const k=1-S.open,e=k*k*k*(k*(k*6-15)+10);pose3.copy(camera.position);turn3.copy(camera.quaternion);from3.set(x-s*96+c*84,S.gh+100,-y+c*96+s*84);camera.position.lerpVectors(from3,pose3,e);camera.position.y+=Math.sin(e*pi)*7;back3.set(x+s*30*(1-e),S.gh+lerp(12,1.5,e),-y-c*30*(1-e));camera.lookAt(back3);camera.quaternion.slerp(turn3,smooth(e,.55,1))}
  if(S.bike)camera.rotateZ(-S.lean*.16*(1-bird)*fp-(S.fall?S.fall.tilt:0)*.8*C.low*fp)
- C.lens=damp(C.lens||0,S.lens?Math.atan(12/S.lens)*360/pi:0,S.lens?9:14,dt);camera.fov=lerp(lerp(68+9*C.kick,57,third),2*Math.atan(Math.tan((camera.aspect<.9?64:50)*pi/360)/(air?.zoom||1))*180/pi,bird);if(S.lens)camera.fov=C.lens<8?camera.fov:C.lens;camera.near=clamp(up?Math.min(dist3*.055,C.snug=damp(C.snug??2,Math.min(...Object.values(kite.S.near).map(v=>v??16),air.eye[2]-kite.S.home[2]+2)*.12,3,dt)):dist3*.055,.1,up?2.2:6);camera.updateProjectionMatrix()
+ // Frame the roof finials and the doorway together. Ease out the wider
+ // arrival lens over the first few metres of walking.
+ const arrival=views[S.card],wide=arrival?.[1]==='ZhuangHan'?11:arrival?.[1]==='LvZhenwan'?3:0
+ const extra=wide&&!S.room&&!S.fly&&!S.drive&&!S.armed&&!S.cine?(wide+(mobile&&camera.aspect<.88?6:0))*(1-smooth(Math.hypot(x-arrival[4],y-arrival[5]),1,13)):0
+ C.lens=damp(C.lens||0,S.lens?Math.atan(12/S.lens)*360/pi:0,S.lens?9:14,dt);camera.fov=lerp(lerp(68+9*C.kick,57+extra,third),2*Math.atan(Math.tan((camera.aspect<.9?64:50)*pi/360)/(air?.zoom||1))*180/pi,bird);if(S.lens)camera.fov=C.lens<8?camera.fov:C.lens;camera.near=clamp(up?Math.min(dist3*.055,C.snug=damp(C.snug??2,Math.min(...Object.values(kite.S.near).map(v=>v??16),air.eye[2]-kite.S.home[2]+2)*.12,3,dt)):dist3*.055,.1,up?2.2:6);camera.updateProjectionMatrix()
  if(tubes.hand.visible){tubes.hand.position.copy(camera.position);tubes.hand.quaternion.copy(camera.quaternion)}   // same frame as the view, also in a jump
  const seen=smooth(dist3,.98,1.22);fade(seen);avatar.visible=seen>.24&&(bird<.75||dist3<420);tubes.third.visible&&=seen>.5
  // first person hands: they swing in for a punch
